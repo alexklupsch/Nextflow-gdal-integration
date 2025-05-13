@@ -1,12 +1,7 @@
 # rsa07
 
-<<<<<<< Updated upstream
-test
-test again
-=======
->>>>>>> Stashed changes
-## Getting started
 
+## Getting started
 
 To make it easy for you to get started with GitLab, here's a list of recommended next steps.
 
