@@ -14,85 +14,16 @@
  */
 
 
-process unzip {
-    input:
-        tuple path(zipfile), val(ID)
-
-    output:
-        tuple path('*.SAFE'), val(ID)
-
-    script:
-    """
-    unzip '$zipfile'
-    """
-}
-
-process translate_band {
-    input:
-        tuple path(safe), val(bandname), val(bandpattern), val(ID)
-
-    output:
-        tuple path("${bandname}.tif"), val(ID)
-
-    script:
-    """
-    FILE=\$(find -L '$safe' -name '*${bandpattern}_10m.jp2')
-    gdal_translate -tr 20 20 -r 'average' \$FILE ${bandname}.tif
-    """
-}
-
-process emit_band {
-    input:
-        tuple path(safe), val(bandname), val(bandpattern), val(ID)
-
-    output:
-        tuple path("${bandname}.tif"), val(ID)
-
-    script:
-    """
-    FILE=\$(find -L '$safe' -name '*${bandpattern}_20m.jp2')
-    cp "\$FILE" ${bandname}.tif
-    """
-}
-
-process rescale {
-    input:
-        tuple path(singleband), val(ID)
-
-    output:
-        tuple path('*-rescale.tif'), val(ID)
-
-    script:
-    """
-    gdal_calc.py --calc 'A-1000' -A '$singleband' --outfile '$singleband'-rescale.tif --allBands A --type Int16
-    """
-}
-
-process calc_ndvi {
-    input:
-        tuple path(rednirfiles), val(ID)
-
-    output:
-        tuple path('ndvi.tif'), val(ID)
-
-    script:
-    """
-    gdal_calc.py -A nir2* -B red* --calc '(A-B)/(A+B)*10000' --outfile ndvi.tif
-    """
-}
-
-process layerstack {
-    input:
-        tuple path(allfiles), val(ID)
-
-    output:
-        tuple path('layerstack.tif'), val(ID)
-
-    script:
-    """
-    gdal_merge.py -o layerstack.tif -separate -co INTERLEAVE=BAND blue* green* red* re1* re2* re3* nir1* nir2* swir1* swir2* ndvi*
-    """
-}
+include { unzip as extract } from './modules/sentinel2-processing.nf'
+include { 
+    translate_band;
+    emit_band 
+} from './modules/sentinel2-processing.nf'
+include { rescale } from './modules/sentinel2-processing.nf'
+include { calc_ndvi } from './modules/sentinel2-processing.nf'
+include { mask_ndvi } from './modules/sentinel2-processing.nf'
+include { layerstack } from './modules/sentinel2-processing.nf'
+include { composite } from './modules/sentinel2-processing.nf'
 
 workflow {
 
@@ -111,22 +42,14 @@ workflow {
         .map { file -> tuple(file, file.baseName) }
 
     // 2️ Unzip
-    unzipped = unzip(s2_files)
+    unzipped = extract(s2_files)
 
     // 3️ Define band processing info
     bands_10m = [
-        ['blue',  'B02'],
-        ['green', 'B03'],
-        ['red',   'B04'],
-        ['nir2',  'B08']
+        ['blue',  'B02'], ['green', 'B03'], ['red',   'B04'], ['nir2',  'B08']
     ]
     bands_20m = [
-        ['re1',   'B05'],
-        ['re2',   'B06'],
-        ['re3',   'B07'],
-        ['nir1',  'B8A'],
-        ['swir1', 'B11'],
-        ['swir2', 'B12']
+        ['re1',   'B05'], ['re2',   'B06'], ['re3',   'B07'], ['nir1',  'B8A'], ['swir1', 'B11'], ['swir2', 'B12']
     ]
 
     // 4️ Create jobs dynamically for translate_band and emit_band
@@ -151,11 +74,15 @@ workflow {
         .filter { tuple -> tuple[0].name.contains('red') || tuple[0].name.contains('nir2') }
         .groupTuple(by: 1)
         | calc_ndvi
+        | mask_ndvi
 
     // 8️ Combine everything and create final layerstack
     merge = allbands.mix(ndvi)
     merge
         .groupTuple(by: 1)
         | layerstack
+        | map { [ it[0], it[1], it[1].substring(38,44) ] } // Extract ID from filename
+        | groupTuple(by: 2)
+        | composite
         | view
 }
