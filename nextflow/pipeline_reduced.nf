@@ -1,7 +1,8 @@
 #!/usr/bin/env nextflow
+nextflow.enable.dsl = 2
 
 /*
- * Sentinel-2 Processing Pipeline
+ * Reduced Sentinel-2 Processing Pipeline
  * This Nextflow pipeline performs the following:
  * - Unzips Sentinel-2 `.zip` products
  * - Extracts or translates specific bands to 20m resolution GeoTIFFs
@@ -11,109 +12,20 @@
  */
 
 //////////////////////////////////////////////////
-// PROCESS DEFINITIONS
-//////////////////////////////////////////////////
-
-// UNZIP: Unpacks Sentinel-2 ZIP files into .SAFE directories
-process unzip {
-
-    input:
-        tuple path(zipfile), val(ID)
-
-    output:
-        tuple path('*.SAFE'), val(ID)
-
-    script:
-    """
-    unzip '$zipfile'
-    """
-}
-
-// TRANSLATE_BAND: Converts 10m bands to 20m resolution using GDAL
-process translate_band {
-
-    tag "$band"  // Log-friendly identifier per run
-
-    input:
-        tuple path(safe), val(ID), val(band)
-
-    output:
-        tuple path("${band}_20m.tif"), val(ID)
-
-    script:
-    """
-    FILE=\$(find -L '$safe' -name '*${band}_10m.jp2')
-    gdal_translate -tr 20 20 -r 'average' \$FILE ${band}_20m.tif
-    """
-}
-
-// EMIT_BAND: Simply copies 20m resolution bands into the pipeline structure
-process emit_band {
-
-    tag "$band"
-
-    input:
-        tuple path(safe), val(ID), val(band)
-
-    output:
-        tuple path("${band}_20m.tif"), val(ID)
-
-    script:
-    """
-    FILE=\$(find -L '$safe' -name '*${band}_20m.jp2')
-    cp \$FILE ${band}_20m.tif
-    """
-}
-
-// RESCALE_BAND: Applies a -1000 offset to each band to convert digital numbers
-process rescale_band {
-
-    input:
-        tuple path(singleband), val(ID)
-
-    output:
-        tuple path('*-rescale.tif'), val(ID)
-
-    script:
-    """
-    gdal_calc.py --calc 'A-1000' -A '$singleband' --outfile '$singleband'-rescale.tif --allBands A --type Int16
-    """
-}
-
-// CALC_NDVI: Computes the NDVI index using B08 (NIR) and B04 (Red)
-process calc_ndvi {
-
-    input:
-        tuple path(rednirfiles), val(ID)
-
-    output:
-        tuple path('ndvi.tif'), val(ID)
-
-    script:
-    """
-    gdal_calc.py -A B08* -B B04* --calc '(A-B)/(A+B)*10000' --outfile ndvi.tif
-    """
-}
-
-// LAYERSTACK: Merges all individual bands and NDVI into one multi-band GeoTIFF
-process layerstack {
-
-    input:
-        tuple path(allfiles), val(ID)
-
-    output:
-        tuple path('layerstack.tif'), val(ID)
-
-    script:
-    """
-    gdal_merge.py -o layerstack.tif -separate -co INTERLEAVE=BAND B02* B03* B04* B05* B06* B07* B08* B8A* B11* B12* ndvi*
-    """
-}
-
-
-//////////////////////////////////////////////////
 // WORKFLOW DEFINITION
 //////////////////////////////////////////////////
+
+include { 
+    unzip;
+    translate_band;
+    emit_band;
+    rescale_band;
+    calc_ndvi;
+    mask_ndvi;
+    layerstack;
+    composite;
+} from './s2processing.nf'
+
 
 workflow {
 
@@ -152,6 +64,7 @@ workflow {
         .filter { tuple -> tuple[0].name.contains('B04') || tuple[0].name.contains('B08') }
         .groupTuple(by: 1)  // Group by ID so we can pass both bands together
         | calc_ndvi
+        | mask_ndvi  // Apply mask to NDVI values
 
     // Step 6: Combine all rescaled bands and NDVI for final output
     merge = allbands.mix(ndvi)
@@ -174,5 +87,9 @@ workflow {
     stack = merge
         .groupTuple(by: 1)
         | layerstack
+        | map { [ it[0], it[1], it[1].substring(38, 44) ] }  // Extract the tile from filename
+        | groupTuple(by: 2)  // Group by tile for final output
+        | composite
+        // | view
 }
 
