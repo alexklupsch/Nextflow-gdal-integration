@@ -24,6 +24,10 @@ include {
     mask_ndvi;
     layerstack;
     composite;
+    generate_parameters;
+    split_parameters;
+    simulate_rtm;
+    resample_simulation
 } from './s2processing.nf'
 
 
@@ -91,5 +95,18 @@ workflow {
         | groupTuple(by: 2)  // Group by tile for final output
         | composite
         // | view
+
+    parameters = generate_parameters()
+        | view
+
+    spectral_response = Channel.fromPath(params.input.spectral_response)
+    
+    simulation = parameters
+        | split_parameters // 
+        | flatten
+        | simulate_rtm
+        | combine(spectral_response)
+        | resample_simulation
+        | view
 }
 
