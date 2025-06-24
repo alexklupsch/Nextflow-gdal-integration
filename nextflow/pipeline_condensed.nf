@@ -18,12 +18,16 @@ include { unzip as extract } from './modules/sentinel2-processing.nf'
 include { 
     translate_band;
     emit_band 
-} from './modules/sentinel2-processing.nf'
+        } from './modules/sentinel2-processing.nf'
 include { rescale } from './modules/sentinel2-processing.nf'
 include { calc_ndvi } from './modules/sentinel2-processing.nf'
 include { mask_ndvi } from './modules/sentinel2-processing.nf'
 include { layerstack } from './modules/sentinel2-processing.nf'
 include { composite } from './modules/sentinel2-processing.nf'
+include { generate_parameters } from './modules/prosail.nf'
+include { split_parameters } from './modules/prosail.nf'
+include { simulate_rtm } from './modules/prosail.nf'
+include { resample_simulation } from './modules/prosail.nf'
 
 workflow {
 
@@ -34,7 +38,7 @@ workflow {
     * - .mix — merge channels into one
     * - .filter — keep only matching items
     * - .groupTuple(by: 1) — group by second element (ID)
-    * -.view — print output
+    * - .view — print output
     */
     
     // 1️ Input SAFE zip files
@@ -84,5 +88,24 @@ workflow {
         | map { [ it[0], it[1], it[1].substring(38,44) ] } // Extract ID from filename
         | groupTuple(by: 2)
         | composite
-        | view
+
+    // 9 start with prosail - generate parameters
+    parameters = generate_parameters()
+    |view
+
+    simulation = parameters
+    | split_parameters
+    | flatten
+    | simulate_rtm
+    | combine(Channel.fromPath(params.input.spectral_response))
+    | resample_simulation
+    | view
+
 }
+
+/*  note to myself: prosail is saved in rsa07/python_module and it uses
+    numpy 2.0. gdal needs an older version. so the first half of the 
+    pipeline needs to not use python_module as PYTHONPATH and the
+    second one needs it
+
+*/
