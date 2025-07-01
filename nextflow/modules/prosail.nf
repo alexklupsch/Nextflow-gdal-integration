@@ -75,8 +75,15 @@ process invert_rtm {
     output:
         tuple path("${tile}-inversion.tif"), val(tile)
 
+    publishDir "output/inversion", mode: 'copy'
+
     script:
     """
-    rtm-inversion -l ${parameters} -s ${simulation} -i ${composite} -o ${tile}-inversion.tif
+    rtm-inversion -s ${simulation} -l ${parameters} -i ${composite} -o ${tile}-inversion.tif -a 100 -n 100
     """
 }
+
+/*  stats: histogram of the prosail parameters -> image statistics -> gdalinfo + python plot/figure
+    cloud Mask: gdal_calc and use 
+
+*/

@@ -28,6 +28,9 @@ include { generate_parameters } from './modules/prosail.nf'
 include { split_parameters } from './modules/prosail.nf'
 include { simulate_rtm } from './modules/prosail.nf'
 include { resample_simulation } from './modules/prosail.nf'
+include { merge_simulations } from './modules/prosail.nf'
+include { invert_rtm } from './modules/prosail.nf'
+include { mosaic } from './modules/sentinel2-processing.nf'
 
 workflow {
 
@@ -82,7 +85,7 @@ workflow {
 
     // 8️ Combine everything and create final layerstack
     merge = allbands.mix(ndvi)
-    merge
+    composites = merge
         .groupTuple(by: 1)
         | layerstack
         | map { [ it[0], it[1], it[1].substring(38,44) ] } // Extract ID from filename
@@ -91,7 +94,6 @@ workflow {
 
     // 9 start with prosail - generate parameters
     parameters = generate_parameters()
-    |view
 
     simulation = parameters
     | split_parameters
@@ -99,7 +101,22 @@ workflow {
     | simulate_rtm
     | combine(Channel.fromPath(params.input.spectral_response))
     | resample_simulation
+    | collect
+    | merge_simulations
+    | combine(parameters)
+    | combine(composites)
+    | invert_rtm
+    
+    composites
+    | map { [ it[0], "reflectance" ] }
+    | mix (
+        simulation
+        | map { [ it[0],  "simulation" ] }
+    )
+    | groupTuple(by: 1)
+    | mosaic
     | view
+    
 
 }
 

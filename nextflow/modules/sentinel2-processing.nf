@@ -105,3 +105,20 @@ process composite {
     max-ndvi *.tif -o ${tile}-composite.tif
     """
 }
+
+process mosaic {
+
+    publishDir "$params.output", mode: 'copy'
+
+    input:
+        tuple path(alltiles), val(name)
+
+    output:
+        tuple path("${name}-mosaic.tif"), val(name)
+
+    script:
+    """
+    gdal_merge.py -o ${name}-mosaic.tif -co INTERLEAVE=BAND *.tif
+    """
+
+}
