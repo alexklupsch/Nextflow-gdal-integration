@@ -1,21 +1,35 @@
+/*
+ * This module entails all processes for the Radiative Transfer Modelling
+ * with ProSail:
+ *  - generate_parameters
+ *  - split_parameters
+ *  - simulate_rtm
+ *  - resample_simulation
+ *  - merge_simulations
+ *  - invert_rtm
+ */
+
 process generate_parameters {
+    // generates n random parameter combinations for ProSail Look-up Table
     output:
         path 'parameters.csv'
 
     script:
     """
-    createRandomParameters.py --parameterFile parameters.csv --LUTsize $params.rtm.number \
-    --minN      $params.rtm.minN      --maxN  $params.rtm.maxN \
-    --minCab    $params.rtm.minCab    --maxCab   $params.rtm.maxCab \
-    --minCbrown $params.rtm.minCbrown --maxCbrown $params.rtm.maxCbrown \
-    --minCw     $params.rtm.minCw     --maxCw     $params.rtm.maxCw \
-    --minCm     $params.rtm.minCm     --maxCm     $params.rtm.maxCm \
-    --minLAI    $params.rtm.minLAI    --maxLAI   $params.rtm.maxLAI \
+    createRandomParameters.py \\
+        --parameterFile parameters.csv \\
+        --LUTsize $params.rtm.number \\
+        --minN $params.rtm.minN --maxN $params.rtm.maxN \\
+        --minCab $params.rtm.minCab --maxCab $params.rtm.maxCab \\
+        --minCbrown $params.rtm.minCbrown --maxCbrown $params.rtm.maxCbrown \\
+        --minCw $params.rtm.minCw --maxCw $params.rtm.maxCw \\
+        --minCm $params.rtm.minCm --maxCm $params.rtm.maxCm \\
+        --minLAI $params.rtm.minLAI --maxLAI $params.rtm.maxLAI
     """
 }
 
-
 process split_parameters {
+    // splits Look-Up Table into chunks
     input:
         path para
 
@@ -28,7 +42,6 @@ process split_parameters {
     """
 }
 
-
 process simulate_rtm {
     input:
         path lut
@@ -38,7 +51,7 @@ process simulate_rtm {
 
     script:
     """
-     createLUT.py --parameterFile ${lut} --LUTFile ${lut}-simulation.csv
+    createLUT.py --parameterFile ${lut} --LUTFile ${lut}-simulation.csv
     """
 }
 
@@ -75,15 +88,18 @@ process invert_rtm {
     output:
         tuple path("${tile}-inversion.tif"), val(tile)
 
-    publishDir "output/inversion", mode: 'copy'
-
     script:
     """
-    rtm-inversion -s ${simulation} -l ${parameters} -i ${composite} -o ${tile}-inversion.tif -a 100 -n 100
+    rtm-inversion \\
+        -s ${simulation} \\
+        -l ${parameters} \\
+        -i ${composite} \\
+        -o ${tile}-inversion.tif \\
     """
 }
 
-/*  stats: histogram of the prosail parameters -> image statistics -> gdalinfo + python plot/figure
-    cloud Mask: gdal_calc and use 
-
-*/
+/*
+ * Notes:
+ * - Stats: histogram of the prosail parameters -> image statistics -> gdalinfo + python plotting
+ * - Cloud mask: gdal_calc.py usage as needed
+ */

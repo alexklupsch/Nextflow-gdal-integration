@@ -1,4 +1,19 @@
+/*
+ * This module entails all processes for preprocessing the Sentinel 2 images:
+ *  - unzip
+ *  - translate_band
+ *  - emit_band
+ *  - mask_clouds
+ *  - rescale
+ *  - calc_ndvi
+ *  - mask_ndvi
+ *  - layerstack
+ *  - composite
+ *  - mosaic
+ */
+
 process unzip {
+    // unzips original sentinel2*.safe.zip-files
     input:
         tuple path(zipfile), val(ID)
 
@@ -12,34 +27,64 @@ process unzip {
 }
 
 process translate_band {
+    // translates 10m bands to 20m with compression
     input:
         tuple path(safe), val(bandname), val(bandpattern), val(ID)
 
     output:
-        tuple path("${bandname}.tif"), val(ID)
+        tuple path("${bandname}.tif"), path(safe), val(ID)
 
     script:
     """
     FILE=\$(find -L '$safe' -name '*${bandpattern}_10m.jp2')
-    gdal_translate -tr 20 20 -r 'average' \$FILE ${bandname}.tif
+    gdal_translate \\
+        -tr 20 20 \\
+        -r average \\
+        -co COMPRESS=LZW \\
+        -co PREDICTOR=2 \\
+        "\$FILE" "${bandname}.tif"
     """
 }
 
 process emit_band {
+    // emits 20m bands into workspace
     input:
         tuple path(safe), val(bandname), val(bandpattern), val(ID)
 
     output:
-        tuple path("${bandname}.tif"), val(ID)
+        tuple path("${bandname}.tif"), path(safe), val(ID)
 
     script:
     """
     FILE=\$(find -L '$safe' -name '*${bandpattern}_20m.jp2')
-    cp "\$FILE" ${bandname}.tif
+    cp "\$FILE" "${bandname}.tif"
+    """
+}
+
+process mask_clouds {
+    // apply cloud mask using SCL not in [3,8,9]
+    input:
+        tuple path(singleband), path(safe), val(ID)
+    
+    output:
+        tuple path("*-cloudmasked.tif"), val(ID)
+
+    script:
+    """
+    FILE=\$(find -L '$safe' -name '*SCL_20m.jp2')
+    gdal_calc.py \\
+        --calc "A*((B!=3)*(B!=8)*(B!=9))" \\
+        -A "$singleband" \\
+        -B "\$FILE" \\
+        --type Int16 \\
+        --co COMPRESS=LZW \\
+        --co PREDICTOR=2 \\
+        --outfile "${singleband.baseName}-cloudmasked.tif"
     """
 }
 
 process rescale {
+    // removes offset of data, keeps scaling to 10,000
     input:
         tuple path(singleband), val(ID)
 
@@ -48,11 +93,19 @@ process rescale {
 
     script:
     """
-    gdal_calc.py --calc 'A-1000' -A '$singleband' --outfile '$singleband'-rescale.tif --allBands A --type Int16
+    gdal_calc.py \\
+        --calc 'A-1000' \\
+        -A "$singleband" \\
+        --allBands A \\
+        --type Int16 \\
+        --co COMPRESS=LZW \\
+        --co PREDICTOR=2 \\
+        --outfile "${singleband.baseName}-rescale.tif"
     """
 }
 
 process calc_ndvi {
+    // calculates ndvi
     input:
         tuple path(rednirfiles), val(ID)
 
@@ -61,11 +114,18 @@ process calc_ndvi {
 
     script:
     """
-    gdal_calc.py -A nir2* -B red* --calc '(A-B)/(A+B)*10000' --outfile ndvi.tif
+    gdal_calc.py \\
+        --calc '(A-B)/(A+B)*10000' \\
+        -A nir2* \\
+        -B red* \\
+        --co COMPRESS=LZW \\
+        --co PREDICTOR=2 \\
+        --outfile ndvi.tif
     """
 }
 
 process mask_ndvi {
+    // masks ndvi > 3000
     input:
         tuple path(ndvi), val(ID)
 
@@ -74,11 +134,17 @@ process mask_ndvi {
 
     script:
     """
-    gdal_calc.py -A ${ndvi} --calc 'A*(A>3000)' --outfile ndvi_masked.tif
+    gdal_calc.py \\
+        --calc 'A*(A>3000)' \\
+        -A "${ndvi}" \\
+        --co COMPRESS=LZW \\
+        --co PREDICTOR=2 \\
+        --outfile ndvi_masked.tif
     """
 }
 
 process layerstack {
+    // stacks 10 sentinel bands + masked ndvi
     input:
         tuple path(allfiles), val(ID)
 
@@ -87,13 +153,20 @@ process layerstack {
 
     script:
     """
-    gdal_merge.py -o ${ID}-lstack.tif -separate -co INTERLEAVE=BAND \
-    blue* green* red* re1* re2* re3* nir1* nir2* swir1* swir2* ndvi_masked*
+    gdal_merge.py \\
+        blue* green* red* re1* re2* re3* \\
+        nir1* nir2* swir1* swir2* ndvi_masked* \\
+        -separate \\
+        -co INTERLEAVE=BAND \\
+        -co COMPRESS=LZW \\
+        -co PREDICTOR=2 \\
+        -o ${ID}-lstack.tif
     """
 }
 
 process composite {
-
+    /* maximum ndvi-compositing of the 10 Sentinel 2 Bands
+       based on masked ndvi */ 
     input:
         tuple path(allfiles), val(ID), val(tile)
 
@@ -107,8 +180,7 @@ process composite {
 }
 
 process mosaic {
-
-    publishDir "$params.output", mode: 'copy'
+    // mosaic multiple Sentinel 2 Tiles
 
     input:
         tuple path(alltiles), val(name)
@@ -118,7 +190,31 @@ process mosaic {
 
     script:
     """
-    gdal_merge.py -o ${name}-mosaic.tif -co INTERLEAVE=BAND *.tif
+    gdal_merge.py *.tif \\
+        -co INTERLEAVE=BAND \\
+        -co COMPRESS=LZW \\
+        -co PREDICTOR=2 \\
+        -o ${name}-mosaic.tif
     """
+}
 
+process cog {
+    // translate file to Cloud Optimized GeoTIFF (COG)
+    publishDir "$params.output", mode: 'copy'   
+
+    input:
+        tuple path(mosaic), val(name)
+
+    output:
+        tuple path("${name}-cog.tif"), val(name)
+
+    script:
+    """     
+    gdal_translate "${mosaic}" "${name}-cog.tif" \\
+        -of COG \\
+        -co COMPRESS=LZW \\
+        -co PREDICTOR=2 \\
+        -co BIGTIFF=YES \\
+        -co INTERLEAVE=BAND
+    """
 }
