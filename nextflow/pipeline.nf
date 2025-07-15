@@ -136,7 +136,6 @@ workflow {
             | map { [ it[0], "simulation" ] }
         )
         | groupTuple(by: 1)
-        | view
         | mosaic
         // | view   
 }
