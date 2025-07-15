@@ -15,19 +15,19 @@
 //////////////////////////////////////////////////
 
 // UNZIP: Unpacks Sentinel-2 ZIP files into .SAFE directories
-process unzip {
+// process unzip {
 
-    input:
-        tuple path(zipfile), val(ID)
+//     input:
+//         tuple path(zipfile), val(ID)
 
-    output:
-        tuple path('*.SAFE'), val(ID)
+//     output:
+//         tuple path('*.SAFE'), val(ID)
 
-    script:
-    """
-    unzip '$zipfile'
-    """
-}
+//     script:
+//     """
+//     unzip '$zipfile'
+//     """
+// }
 
 
 // TRANSLATE_BAND: Converts 10m bands to 20m resolution using GDAL
@@ -175,7 +175,7 @@ process mosaic {
 
     label 'gdal'
 
-    publishDir "$params.output", mode: 'copy'
+    publishDir "$params.output.s2_belgium_test", mode: 'copy'
 
     input:
         tuple path(alltiles), val(name)

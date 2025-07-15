@@ -16,7 +16,7 @@ nextflow.enable.dsl = 2
 //////////////////////////////////////////////////
 
 include { 
-    unzip;
+    // unzip;
     translate_band;
     emit_band;
     rescale_band;
@@ -42,34 +42,38 @@ workflow {
 
     // Load Sentinel-2 zip files and tag with base filename as ID
     s2_files = Channel
-        .fromPath(params.input.s2)
+        .fromPath(params.input.s2_belgium_test, type: 'dir')
         .map { [ it, it.baseName ] }  // Tuple of (file path, ID)
+        // | view
 
     // Step 1: Unzip files to access .SAFE folder contents
-    safe_files = unzip(s2_files)
+    // safe_files = unzip(s2_files)
 
     // Define which bands need translation vs. direct copy
     def translated_bands = ['B02', 'B03', 'B04', 'B08']           // 10m bands to be resampled
     def emitted_bands    = ['B05', 'B06', 'B07', 'B8A', 'B11', 'B12'] // 20m bands to be copied
 
     // Step 2: Translate selected bands from 10m to 20m resolution
-    translated = safe_files
+    translated = s2_files
         .flatMap { safe, ID -> 
             translated_bands.collect { band -> tuple(safe, ID, band) }
         }
         | translate_band
+        // | view
 
     // Step 3: Copy 20m bands without resampling
-    emitted = safe_files
+    emitted = s2_files
         .flatMap { safe, ID -> 
             emitted_bands.collect { band -> tuple(safe, ID, band) }
         }
         | emit_band
+        // | view
 
     // Step 4: Rescale all bands (digital number offset -1000) and warp to common SRS
     allbands = (translated.mix(emitted))
         | rescale_band
         | warp
+        // | view
 
     // Step 5: Calculate NDVI using B08 and B04 bands
     ndvi = allbands
@@ -77,6 +81,7 @@ workflow {
         .groupTuple(by: 1)  // Group by ID so we can pass both bands together
         | calc_ndvi
         | mask_ndvi  // Apply mask to NDVI values
+        // | view
 
     // Step 6: Combine all rescaled bands and NDVI for final output
     merge = allbands.mix(ndvi)
@@ -104,9 +109,11 @@ workflow {
         | composite
         // | view
 
+    // Step 8: Generate simulation parameters for prosail
     parameters = generate_parameters()
         // | view
 
+    // Step 9: Simulate reflectance using PROSAIL model
     spectral_response = Channel.fromPath(params.input.spectral_response)
     
     simulation = parameters
@@ -131,6 +138,6 @@ workflow {
         | groupTuple(by: 1)
         | view
         | mosaic
-        | view   
+        // | view   
 }
 
