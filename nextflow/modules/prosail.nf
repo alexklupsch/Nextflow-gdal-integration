@@ -1,3 +1,5 @@
+#!/usr/bin/env nextflow
+
 /*
  * This module entails all processes for the Radiative Transfer Modelling
  * with ProSail:
@@ -11,6 +13,8 @@
 
 process generate_parameters {
     // generates n random parameter combinations for ProSail Look-up Table
+    label 'prosail'
+    
     output:
         path 'parameters.csv'
 
@@ -43,6 +47,9 @@ process split_parameters {
 }
 
 process simulate_rtm {
+
+    label 'prosail'
+
     input:
         path lut
 
@@ -56,6 +63,9 @@ process simulate_rtm {
 }
 
 process resample_simulation {
+
+    label 'prosail'
+
     input:
         tuple path(simulation), path(spectral_response)
 
@@ -82,6 +92,9 @@ process merge_simulations {
 }
 
 process invert_rtm {
+
+    label 'binary'
+
     input:
         tuple path(simulation), path(parameters), path(composite), val(tile)
 

@@ -1,1 +1,14 @@
 \\eocps\courses-rsa
+
+
+statistics and report are the same: histogram, mean, std -> for inversion parameters prosail 
+
+    report should be the nextflow report
+
+    plot for each band 
+
+
+bi-temporal analysis:
+
+    2 different years
+    create difference map

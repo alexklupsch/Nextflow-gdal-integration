@@ -1,4 +1,5 @@
 #!/usr/bin/env nextflow
+nextflow.enable.dsl=2
 
 /*
  * Sentinel-2 processing workflow:
@@ -28,17 +29,14 @@ include { merge_simulations } from './modules/prosail.nf'                       
 include { invert_rtm } from './modules/prosail.nf'                                // inversion step
 include { mosaic } from './modules/sentinel2-processing.nf'                       // create mosaics
 include { cog } from './modules/sentinel2-processing.nf'                          // translate to cog                          
+include { warp } from './modules/sentinel2-processing.nf'                         // set epsg, resolution, data type
 
 workflow {
 
-    // load zip files and assign ID
-    s2_files = Channel.fromPath(params.input.s2)
+    // Load input SAFE files
+    files = Channel.fromPath(params.input.s2, type: 'dir')
         .map { file -> tuple(file, file.baseName) }
 
-    // unzip .SAFE files
-    unzipped = extract(s2_files)
-
-    // define bands to process
     bands_10m = [
         ['blue',  'B02'], ['green', 'B03'], ['red',   'B04'], ['nir2',  'B08']
     ]
@@ -47,12 +45,12 @@ workflow {
     ]
 
     // prepare jobs for 10m bands
-    translate_jobs = unzipped.flatMap { safe, id ->
+    translate_jobs = files.flatMap { safe, id ->
         bands_10m.collect { band_info -> tuple(safe, band_info[0], band_info[1], id) }
     }
 
     // prepare jobs for 20m bands
-    emit_jobs = unzipped.flatMap { safe, id ->
+    emit_jobs = files.flatMap { safe, id ->
         bands_20m.collect { band_info -> tuple(safe, band_info[0], band_info[1], id) }
     }
 
@@ -65,8 +63,9 @@ workflow {
 
     // combine, apply cloud mask and rescale all bands
     allbands = translated.mix(emitted)
-        | mask_clouds
+      //  | mask_clouds
         | rescale
+        | warp
 
     // select red/nir2 bands → NDVI
     ndvi = allbands
@@ -110,5 +109,5 @@ workflow {
     | groupTuple(by: 1)
     | mosaic
     | cog                    
-    | view // print final output
+    | view   // print final output
 }

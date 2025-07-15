@@ -1,3 +1,7 @@
+#!/usr/bin/env nextflow
+
+
+
 /*
  * This module entails all processes for preprocessing the Sentinel 2 images:
  *  - unzip
@@ -28,11 +32,13 @@ process unzip {
 
 process translate_band {
     // translates 10m bands to 20m with compression
+    label 'gdal'
+
     input:
         tuple path(safe), val(bandname), val(bandpattern), val(ID)
 
     output:
-        tuple path("${bandname}.tif"), path(safe), val(ID)
+        tuple path("${bandname}.tif"), /*path(safe),*/ val(ID)
 
     script:
     """
@@ -40,7 +46,7 @@ process translate_band {
     gdal_translate \\
         -tr 20 20 \\
         -r average \\
-        -co COMPRESS=LZW \\
+        -co COMPRESS=ZSTD \\
         -co PREDICTOR=2 \\
         "\$FILE" "${bandname}.tif"
     """
@@ -52,7 +58,7 @@ process emit_band {
         tuple path(safe), val(bandname), val(bandpattern), val(ID)
 
     output:
-        tuple path("${bandname}.tif"), path(safe), val(ID)
+        tuple path("${bandname}.tif"),/* path(safe),*/ val(ID)
 
     script:
     """
@@ -77,7 +83,7 @@ process mask_clouds {
         -A "$singleband" \\
         -B "\$FILE" \\
         --type Int16 \\
-        --co COMPRESS=LZW \\
+        --co COMPRESS=ZSTD \\
         --co PREDICTOR=2 \\
         --outfile "${singleband.baseName}-cloudmasked.tif"
     """
@@ -85,6 +91,8 @@ process mask_clouds {
 
 process rescale {
     // removes offset of data, keeps scaling to 10,000
+    label 'gdal'
+
     input:
         tuple path(singleband), val(ID)
 
@@ -98,7 +106,7 @@ process rescale {
         -A "$singleband" \\
         --allBands A \\
         --type Int16 \\
-        --co COMPRESS=LZW \\
+        --co COMPRESS=ZSTD \\
         --co PREDICTOR=2 \\
         --outfile "${singleband.baseName}-rescale.tif"
     """
@@ -106,6 +114,8 @@ process rescale {
 
 process calc_ndvi {
     // calculates ndvi
+    label 'gdal'
+
     input:
         tuple path(rednirfiles), val(ID)
 
@@ -118,7 +128,7 @@ process calc_ndvi {
         --calc '(A-B)/(A+B)*10000' \\
         -A nir2* \\
         -B red* \\
-        --co COMPRESS=LZW \\
+        --co COMPRESS=ZSTD \\
         --co PREDICTOR=2 \\
         --outfile ndvi.tif
     """
@@ -126,6 +136,8 @@ process calc_ndvi {
 
 process mask_ndvi {
     // masks ndvi > 3000
+    label 'gdal'
+
     input:
         tuple path(ndvi), val(ID)
 
@@ -137,7 +149,7 @@ process mask_ndvi {
     gdal_calc.py \\
         --calc 'A*(A>3000)' \\
         -A "${ndvi}" \\
-        --co COMPRESS=LZW \\
+        --co COMPRESS=ZSTD \\
         --co PREDICTOR=2 \\
         --outfile ndvi_masked.tif
     """
@@ -145,6 +157,8 @@ process mask_ndvi {
 
 process layerstack {
     // stacks 10 sentinel bands + masked ndvi
+    label 'gdal'
+
     input:
         tuple path(allfiles), val(ID)
 
@@ -158,7 +172,7 @@ process layerstack {
         nir1* nir2* swir1* swir2* ndvi_masked* \\
         -separate \\
         -co INTERLEAVE=BAND \\
-        -co COMPRESS=LZW \\
+        -co COMPRESS=ZSTD \\
         -co PREDICTOR=2 \\
         -o ${ID}-lstack.tif
     """
@@ -167,6 +181,8 @@ process layerstack {
 process composite {
     /* maximum ndvi-compositing of the 10 Sentinel 2 Bands
        based on masked ndvi */ 
+    label 'binary'
+
     input:
         tuple path(allfiles), val(ID), val(tile)
 
@@ -179,8 +195,28 @@ process composite {
     """
 }
 
+process warp {
+    
+    label 'gdal'
+    
+    input:
+        tuple path(singleband), val(ID)
+
+    output:
+        tuple path('*-warped.tif'), val(ID)
+
+    script:
+    """
+    gdalwarp -ot Int16 -r cubic -tr 20 20 -t_srs $params.srs '$singleband' '$singleband'-warped.tif
+    """
+}
+
+
 process mosaic {
     // mosaic multiple Sentinel 2 Tiles
+    label 'gdal'
+
+    publishDir "$params.output", mode: 'copy'   
 
     input:
         tuple path(alltiles), val(name)
@@ -189,13 +225,12 @@ process mosaic {
         tuple path("${name}-mosaic.tif"), val(name)
 
     script:
+     """
+    gdal_merge.py -o ${name}-mosaic.tif *.tif -co INTERLEAVE=BAND -co BIGTIFF=YES -co COMPRESS=ZSTD -co PREDICTOR=2
+    gdaladdo ${name}-mosaic.tif --config COMPRESS_OVERVIEW ZSTD
     """
-    gdal_merge.py *.tif \\
-        -co INTERLEAVE=BAND \\
-        -co COMPRESS=LZW \\
-        -co PREDICTOR=2 \\
-        -o ${name}-mosaic.tif
-    """
+
+
 }
 
 process cog {
@@ -212,7 +247,7 @@ process cog {
     """     
     gdal_translate "${mosaic}" "${name}-cog.tif" \\
         -of COG \\
-        -co COMPRESS=LZW \\
+        -co COMPRESS=ZSTD \\
         -co PREDICTOR=2 \\
         -co BIGTIFF=YES \\
         -co INTERLEAVE=BAND
