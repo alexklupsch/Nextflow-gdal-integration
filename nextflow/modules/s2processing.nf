@@ -32,6 +32,8 @@ process unzip {
 // TRANSLATE_BAND: Converts 10m bands to 20m resolution using GDAL
 process translate_band {
 
+    label 'gdal'
+
     tag "$band"  // Log-friendly identifier per run
 
     input:
@@ -68,6 +70,8 @@ process emit_band {
 // RESCALE_BAND: Applies a -1000 offset to each band to convert digital numbers
 process rescale_band {
 
+    label 'gdal'
+
     input:
         tuple path(singleband), val(ID)
 
@@ -76,12 +80,14 @@ process rescale_band {
 
     script:
     """
-    gdal_calc.py --calc 'A-1000' -A '$singleband' --outfile '$singleband'-rescale.tif --allBands A --type Int16
+    gdal_calc.py --calc 'A.astype(numpy.float64)-1000' -A ${singleband} --outfile ${singleband}-rescale.tif --allBands A --type Int16
     """
 }
 
 // CALC_NDVI: Computes the NDVI index using B08 (NIR) and B04 (Red)
 process calc_ndvi {
+
+    label 'gdal'
 
     input:
         tuple path(rednirfiles), val(ID)
@@ -97,6 +103,9 @@ process calc_ndvi {
 
 // MASK_NDVI: Masks NDVI values to keep only those above a threshold (e.g., 3000)
 process mask_ndvi {
+
+    label 'gdal'
+
     input:
         tuple path(ndvi), val(ID)
 
@@ -111,6 +120,8 @@ process mask_ndvi {
 
 // LAYERSTACK: Merges all individual bands and NDVI into one multi-band GeoTIFF
 process layerstack {
+
+    label 'gdal'
 
     input:
         tuple path(allfiles), val(ID)
@@ -127,6 +138,8 @@ process layerstack {
 // COMPOSITE: Creates a maximum ndvi 
 process composite {
 
+    label 'binary'
+
     input:
         tuple path(allfiles), val(ID), val(tile)
 
@@ -139,85 +152,23 @@ process composite {
     """
 }
 
-process generate_parameters {
-    output:
-        path 'parameters.csv'
+// MOSAIC: Merges all tiles into a single mosaic GeoTIFF
+process mosaic {
 
-    script:
-    """
-    createRandomParameters.py --parameterFile parameters.csv --LUTsize $params.rtm.number \
-    --minN      $params.rtm.minN      --maxN  $params.rtm.maxN \
-    --minCab    $params.rtm.minCab    --maxCab   $params.rtm.maxCab \
-    --minCbrown $params.rtm.minCbrown --maxCbrown $params.rtm.maxCbrown \
-    --minCw     $params.rtm.minCw     --maxCw     $params.rtm.maxCw \
-    --minCm     $params.rtm.minCm     --maxCm     $params.rtm.maxCm \
-    --minLAI    $params.rtm.minLAI    --maxLAI   $params.rtm.maxLAI \
-    """
-}
+    label 'gdal'
 
+    publishDir "$params.output", mode: 'copy'
 
-process split_parameters {
     input:
-        path para
+        tuple path(alltiles), val(name)
 
     output:
-        path 'parameters-split_*'
+        tuple path("${name}-mosaic.tif"), val(name)
 
     script:
     """
-    split -l $params.rtm.chunk $para parameters-split_ --numeric-suffixes=1 --suffix-length=5
+    gdal_merge.py -o ${name}-mosaic.tif -co INTERLEAVE=BAND *.tif
     """
 }
 
 
-process simulate_rtm {
-    input:
-        path lut
-
-    output:
-        path "${lut}-simulation.csv"
-
-    script:
-    """
-     createLUT.py --parameterFile ${lut} --LUTFile ${lut}-simulation.csv
-    """
-}
-
-process resample_simulation {
-    input:
-        tuple path(simulation), path(spectral_response)
-
-    output:
-        path "${simulation}-resampled.csv"
-
-    script:
-    """
-    resampleLUT.py --LUTFile ${simulation} --SRFFile ${spectral_response} --resLUTFile ${simulation}-resampled.csv
-    """
-}
-
-process merge_simulations {
-    input:
-        path simulations
-
-    output:
-        path "simulation.csv"
-
-    script:
-    """
-    cat *.csv > simulation.csv
-    """
-}
-
-process invert_rtm {
-    input:
-        tuple path(simulation), path(parameters), path(composite), val(tile)
-
-    output:
-        tuple path("${tile}-inversion.tif"), val(tile)
-
-    script:
-    """
-    rtm-inversion -l ${parameters} -s ${simulation} -i ${composite} -o ${tile}-inversion.tif
-    """
-}

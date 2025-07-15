@@ -24,12 +24,18 @@ include {
     mask_ndvi;
     layerstack;
     composite;
+    mosaic
+} from './modules/s2processing.nf'
+
+
+include { 
     generate_parameters;
     split_parameters;
     simulate_rtm;
-    resample_simulation
-} from './s2processing.nf'
-
+    resample_simulation;
+    merge_simulations;
+    invert_rtm
+} from './modules/prosail.nf'
 
 workflow {
 
@@ -88,7 +94,7 @@ workflow {
         Band 10 = B12 (SWIR 2, 2190 nm)
         Band 11 = NDVI (scaled × 10000) 
     */
-    stack = merge
+    composites = merge
         .groupTuple(by: 1)
         | layerstack
         | map { [ it[0], it[1], it[1].substring(38, 44) ] }  // Extract the tile from filename
@@ -97,7 +103,7 @@ workflow {
         // | view
 
     parameters = generate_parameters()
-        | view
+        // | view
 
     spectral_response = Channel.fromPath(params.input.spectral_response)
     
@@ -107,6 +113,22 @@ workflow {
         | simulate_rtm
         | combine(spectral_response)
         | resample_simulation
+        | collect
+        | merge_simulations
+        | combine(parameters)
+        | combine(composites)
+        | invert_rtm
+        // | view
+
+    composites
+        | map { [ it[0], "reflectance" ] }
+        | mix (
+            simulation
+            | map { [ it[0], "simulation" ] }
+        )
+        | groupTuple(by: 1)
         | view
+        | mosaic
+        | view   
 }
 
