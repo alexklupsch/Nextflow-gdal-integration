@@ -20,6 +20,7 @@ include {
     translate_band;
     emit_band;
     rescale_band;
+    warp;
     calc_ndvi;
     mask_ndvi;
     layerstack;
@@ -65,9 +66,10 @@ workflow {
         }
         | emit_band
 
-    // Step 4: Rescale all bands (digital number offset -1000)
+    // Step 4: Rescale all bands (digital number offset -1000) and warp to common SRS
     allbands = (translated.mix(emitted))
         | rescale_band
+        | warp
 
     // Step 5: Calculate NDVI using B08 and B04 bands
     ndvi = allbands

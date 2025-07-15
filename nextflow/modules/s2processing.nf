@@ -29,6 +29,7 @@ process unzip {
     """
 }
 
+
 // TRANSLATE_BAND: Converts 10m bands to 20m resolution using GDAL
 process translate_band {
 
@@ -81,6 +82,23 @@ process rescale_band {
     script:
     """
     gdal_calc.py --calc 'A.astype(numpy.float64)-1000' -A ${singleband} --outfile ${singleband}-rescale.tif --allBands A --type Int16
+    """
+}
+
+// WARP: Warps the single band to a specified SRS and resolution
+process warp {
+    
+    label 'gdal'
+    
+    input:
+        tuple path(singleband), val(ID)
+
+    output:
+        tuple path('*-warped.tif'), val(ID)
+
+    script:
+    """
+    gdalwarp -ot Int16 -r cubic -tr 20 20 -t_srs $params.srs ${singleband} ${singleband}-warped.tif
     """
 }
 
