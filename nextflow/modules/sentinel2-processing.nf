@@ -38,7 +38,7 @@ process translate_band {
         tuple path(safe), val(bandname), val(bandpattern), val(ID)
 
     output:
-        tuple path("${bandname}.tif"), /*path(safe),*/ val(ID)
+        tuple path("${bandname}.tif"), path(safe), val(ID)
 
     script:
     """
@@ -58,7 +58,7 @@ process emit_band {
         tuple path(safe), val(bandname), val(bandpattern), val(ID)
 
     output:
-        tuple path("${bandname}.tif"),/* path(safe),*/ val(ID)
+        tuple path("${bandname}.tif"), path(safe), val(ID)
 
     script:
     """
@@ -67,25 +67,43 @@ process emit_band {
     """
 }
 
+process calc_cloudmask {
+    // create a cloud mask for an image based on SCL not in [3,8,9]
+    input: 
+        tuple path(safe), val(ID)
+
+    output:
+        tuple path("cloudmask.tif"), val(ID)
+
+    script:
+    """
+    SCL_FILE=\$(find -L '$safe' -name '*SCL_20m.jp2')
+    gdal_calc.py \\
+        --calc "A*(A!=3)*(A!=8)*(A!=9)" \\
+        -A "\$SCL_FILE" \\
+        --outfile "cloudmask.tif" \\
+        --type=Byte  
+    """
+}
+
 process mask_clouds {
-    // apply cloud mask using SCL not in [3,8,9]
+    // apply cloud mask to layerstack
     input:
-        tuple path(singleband), path(safe), val(ID)
+        tuple path(singleband), path(cloudmask), val(ID)
     
     output:
         tuple path("*-cloudmasked.tif"), val(ID)
 
     script:
     """
-    FILE=\$(find -L '$safe' -name '*SCL_20m.jp2')
     gdal_calc.py \\
-        --calc "A*((B!=3)*(B!=8)*(B!=9))" \\
+        --calc "A * B" \\
         -A "$singleband" \\
-        -B "\$FILE" \\
+        -B "$cloudmask" \\
         --type Int16 \\
         --co COMPRESS=ZSTD \\
         --co PREDICTOR=2 \\
-        --outfile "${singleband.baseName}-cloudmasked.tif"
+        --outfile "${singlebands.baseName}-cloudmasked.tif" \\
     """
 }
 
@@ -102,7 +120,7 @@ process rescale {
     script:
     """
     gdal_calc.py \\
-        --calc 'A-1000' \\
+        --calc 'A.astype(numpy.float64)-1000' \\
         -A "$singleband" \\
         --allBands A \\
         --type Int16 \\
@@ -207,7 +225,14 @@ process warp {
 
     script:
     """
-    gdalwarp -ot Int16 -r cubic -tr 20 20 -t_srs $params.srs '$singleband' '$singleband'-warped.tif
+    gdalwarp \\
+        -ot Int16 \\
+        -r cubic \\
+        -tr 20 20 \\
+        -t_srs $params.srs \\
+        -co COMPRESS=ZSTD \\
+        -co PREDICTOR=2 \\
+        '$singleband' '$singleband'-warped.tif
     """
 }
 
@@ -226,15 +251,22 @@ process mosaic {
 
     script:
      """
-    gdal_merge.py -o ${name}-mosaic.tif *.tif -co INTERLEAVE=BAND -co BIGTIFF=YES -co COMPRESS=ZSTD -co PREDICTOR=2
+    gdal_merge.py \\
+        -o ${name}-mosaic.tif \\
+        *.tif \\
+        -co INTERLEAVE=BAND \\
+        -co BIGTIFF=YES \\
+        -co COMPRESS=ZSTD \\
+        -co PREDICTOR=2 
     gdaladdo ${name}-mosaic.tif --config COMPRESS_OVERVIEW ZSTD
     """
-
 
 }
 
 process cog {
     // translate file to Cloud Optimized GeoTIFF (COG)
+    label 'gdal'
+
     publishDir "$params.output", mode: 'copy'   
 
     input:

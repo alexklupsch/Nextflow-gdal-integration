@@ -42,7 +42,9 @@ process split_parameters {
 
     script:
     """
-    split -l $params.rtm.chunk $para parameters-split_ --numeric-suffixes=1 --suffix-length=5
+    split -l $params.rtm.chunk $para parameters-split_ \\
+        --numeric-suffixes=1 \\
+        --suffix-length=5
     """
 }
 
@@ -58,7 +60,9 @@ process simulate_rtm {
 
     script:
     """
-    createLUT.py --parameterFile ${lut} --LUTFile ${lut}-simulation.csv
+    createLUT.py \\
+        --parameterFile ${lut} \\
+        --LUTFile ${lut}-simulation.csv
     """
 }
 
@@ -74,7 +78,10 @@ process resample_simulation {
 
     script:
     """
-    resampleLUT.py --LUTFile ${simulation} --SRFFile ${spectral_response} --resLUTFile ${simulation}-resampled.csv
+    resampleLUT.py \\
+        --LUTFile ${simulation} \\
+        --SRFFile ${spectral_response} \\
+        --resLUTFile ${simulation}-resampled.csv
     """
 }
 
@@ -108,6 +115,8 @@ process invert_rtm {
         -l ${parameters} \\
         -i ${composite} \\
         -o ${tile}-inversion.tif \\
+        -a 50 \\
+        -n 200 
     """
 }
 

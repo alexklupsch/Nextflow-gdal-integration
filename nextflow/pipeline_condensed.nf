@@ -16,6 +16,7 @@ nextflow.enable.dsl=2
 include { unzip as extract } from './modules/sentinel2-processing.nf'             // unzip .SAFE archives
 include { translate_band; emit_band } from './modules/sentinel2-processing.nf'    // process bands
 include { rescale } from './modules/sentinel2-processing.nf'                      // normalize band values
+include { calc_cloudmask } from './modules/sentinel2-processing.nf'               // create Cloud mask
 include { mask_clouds } from './modules/sentinel2-processing.nf'                  // apply Cloud mask
 include { calc_ndvi } from './modules/sentinel2-processing.nf'                    // compute NDVI
 include { mask_ndvi } from './modules/sentinel2-processing.nf'                    // apply NDVI mask
@@ -34,8 +35,8 @@ include { warp } from './modules/sentinel2-processing.nf'                       
 workflow {
 
     // Load input SAFE files
-    files = Channel.fromPath(params.input.s2, type: 'dir')
-        .map { file -> tuple(file, file.baseName) }
+    files = Channel.fromPath(params.input.belgium2018, type: 'dir')
+        .map { [ it, it.baseName] }
 
     bands_10m = [
         ['blue',  'B02'], ['green', 'B03'], ['red',   'B04'], ['nir2',  'B08']
@@ -43,6 +44,9 @@ workflow {
     bands_20m = [
         ['re1',   'B05'], ['re2',   'B06'], ['re3',   'B07'], ['nir1',  'B8A'], ['swir1', 'B11'], ['swir2', 'B12']
     ]
+
+    // create cloud mask 
+    cloud_mask = calc_cloudmask(files)
 
     // prepare jobs for 10m bands
     translate_jobs = files.flatMap { safe, id ->
@@ -63,8 +67,8 @@ workflow {
 
     // combine, apply cloud mask and rescale all bands
     allbands = translated.mix(emitted)
-      //  | mask_clouds
         | rescale
+        | mask_clouds
         | warp
 
     // select red/nir2 bands → NDVI
@@ -108,6 +112,6 @@ workflow {
     )
     | groupTuple(by: 1)
     | mosaic
-    | cog                    
+    //| cog                    
     | view   // print final output
 }
