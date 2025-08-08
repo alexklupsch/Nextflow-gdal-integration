@@ -15,21 +15,28 @@ nextflow.enable.dsl = 2
 // WORKFLOW DEFINITION
 //////////////////////////////////////////////////
 
-include { 
+include {
     // unzip;
     translate_band;
     emit_band;
     rescale_band;
+    create_cloud_mask;
+    mask_clouds;
     warp;
     calc_ndvi;
     mask_ndvi;
     layerstack;
     composite;
-    mosaic
+    mosaic;
+    crop;
+    set_NoData_parallel;
+    merge_bands;
+    generate_maps;
+    generate_stats
 } from './modules/s2processing.nf'
 
 
-include { 
+include {
     generate_parameters;
     split_parameters;
     simulate_rtm;
@@ -38,55 +45,60 @@ include {
     invert_rtm
 } from './modules/prosail.nf'
 
-workflow {
 
-    // Load Sentinel-2 zip files and tag with base filename as ID
+workflow s2prosail {
+    take:
+    input_files
+    output_dir
+
+
+    main:
     s2_files = Channel
-        .fromPath(params.input.s2_belgium_test, type: 'dir')
+        .fromPath(input_files, type: 'dir')
         .map { [ it, it.baseName ] }  // Tuple of (file path, ID)
-        // | view
 
-    // Step 1: Unzip files to access .SAFE folder contents
-    // safe_files = unzip(s2_files)
 
-    // Define which bands need translation vs. direct copy
     def translated_bands = ['B02', 'B03', 'B04', 'B08']           // 10m bands to be resampled
     def emitted_bands    = ['B05', 'B06', 'B07', 'B8A', 'B11', 'B12'] // 20m bands to be copied
 
-    // Step 2: Translate selected bands from 10m to 20m resolution
+
     translated = s2_files
         .flatMap { safe, ID -> 
             translated_bands.collect { band -> tuple(safe, ID, band) }
         }
         | translate_band
-        // | view
 
-    // Step 3: Copy 20m bands without resampling
+
     emitted = s2_files
         .flatMap { safe, ID -> 
             emitted_bands.collect { band -> tuple(safe, ID, band) }
         }
         | emit_band
-        // | view
 
-    // Step 4: Rescale all bands (digital number offset -1000) and warp to common SRS
-    allbands = (translated.mix(emitted))
+
+    allbands = translated.mix(emitted)
         | rescale_band
-        | warp
-        // | view
+    
 
-    // Step 5: Calculate NDVI using B08 and B04 bands
-    ndvi = allbands
+    cloud_mask = create_cloud_mask(s2_files)
+
+
+    allbands_cloud_mask = allbands.combine(cloud_mask, by: 1)
+        .map { id, band, cloud -> tuple(band, cloud, id) }
+        | mask_clouds
+        | warp
+
+
+    ndvi = allbands_cloud_mask
         .filter { tuple -> tuple[0].name.contains('B04') || tuple[0].name.contains('B08') }
         .groupTuple(by: 1)  // Group by ID so we can pass both bands together
         | calc_ndvi
         | mask_ndvi  // Apply mask to NDVI values
-        // | view
 
-    // Step 6: Combine all rescaled bands and NDVI for final output
-    merge = allbands.mix(ndvi)
 
-    // Step 7: Generate a final multiband GeoTIFF stack
+    merge = allbands_cloud_mask.mix(ndvi)
+
+
     /* 
     Final layerstack contains (all at 20 m resolution):
         Band 1 = B02 (Blue, 490 nm)
@@ -107,15 +119,14 @@ workflow {
         | map { [ it[0], it[1], it[1].substring(38, 44) ] }  // Extract the tile from filename
         | groupTuple(by: 2)  // Group by tile for final output
         | composite
-        // | view
 
-    // Step 8: Generate simulation parameters for prosail
+
     parameters = generate_parameters()
-        // | view
 
-    // Step 9: Simulate reflectance using PROSAIL model
+
     spectral_response = Channel.fromPath(params.input.spectral_response)
     
+
     simulation = parameters
         | split_parameters // 
         | flatten
@@ -127,16 +138,41 @@ workflow {
         | combine(parameters)
         | combine(composites)
         | invert_rtm
-        // | view
 
-    composites
-        | map { [ it[0], "reflectance" ] }
+
+    mosaics = composites
+        | map { [ it[0], "reflectance"] }
         | mix (
             simulation
-            | map { [ it[0], "simulation" ] }
+            | map { [ it[0], "simulation"] }
         )
         | groupTuple(by: 1)
         | mosaic
-        // | view   
-}
+        | map { [ it[0], it[1], params.input.belgium_boundary ] } 
+        | crop
+        | map { raster, type ->
+            def bandCount = 
+                type == "reflectance" ? 10 :
+                type == "simulation" ? 7 :
+                1  // default fallback
+            (1..bandCount).collect { band ->
+                [type, raster, band]
+            }
+        }
+        | flatten()
+        | collate(3) // Group back into tuples of 4
+        | set_NoData_parallel
+        | groupTuple(by: [0]) // Group by type
+        | map { [ it[0], it[1], output_dir] }
+        | merge_bands
+        
+    mosaics
+        | generate_maps
+        
+    mosaics
+        | generate_stats
 
+        
+    emit:
+        mosaics
+}
