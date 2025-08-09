@@ -33,7 +33,7 @@ include {
     merge_bands;
     generate_maps;
     generate_stats
-} from './modules/s2processing.nf'
+} from './s2processing.nf'
 
 
 include {
@@ -43,13 +43,14 @@ include {
     resample_simulation;
     merge_simulations;
     invert_rtm
-} from './modules/prosail.nf'
+} from './prosail.nf'
 
 
 workflow s2prosail {
     take:
     input_files
     output_dir
+    year
 
 
     main:
@@ -165,6 +166,7 @@ workflow s2prosail {
         | groupTuple(by: [0]) // Group by type
         | map { [ it[0], it[1], output_dir] }
         | merge_bands
+        | map { [ it[0], it[1], it[2], year] }
         
     mosaics
         | generate_maps

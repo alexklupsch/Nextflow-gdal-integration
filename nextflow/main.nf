@@ -5,7 +5,7 @@ include {
   s2prosail as s2prosail_test;
   s2prosail as s2prosail_2018;
   s2prosail as s2prosail_2024
-} from './s2prosail.nf'
+} from './modules/s2prosail.nf'
 
 include {
   calc_difference_parallel as calc_difference;
@@ -20,16 +20,18 @@ workflow {
 
     belgium_2018 = s2prosail_2018(
         params.input.s2_belgium_2018,
-        params.output.s2_belgium_2018
+        params.output.s2_belgium_2018,
+        2018
     )
 
     belgium_2024 = s2prosail_2024(
         params.input.s2_belgium_2024,
-        params.output.s2_belgium_2024
+        params.output.s2_belgium_2024,
+        2024
     )
 
     difference = belgium_2018.combine(belgium_2024, by: 1)
-        | map { [ it[0], it[1], it[3] ] }
+        | map { [ it[0], it[1], it[4] ] }
         | filter { it[0] == 'simulation' }
         | calc_difference
 

@@ -344,6 +344,13 @@ process mosaic {
     """
 }
 
+// =====================================
+// CROP: Crop mosaic to Belgium boundary
+// -------------------------------------
+// Uses GDAL to crop the mosaic to the specified Belgium boundary.
+// This ensures that only the relevant area is retained for analysis.
+// The boundary is provided as a shapefile, and the output is a cropped GeoTIFF.
+// ==================================================
 process crop {
     label 'gdal'
 
@@ -368,6 +375,14 @@ process crop {
     """
 }
 
+
+// ==================================================
+// SET_NODATA_PARALLEL: Set NoData values for mosaics
+// --------------------------------------------------
+// Applies a NoData value of -9999 to all pixels in the mosaic bands.
+// This is crucial for ensuring that cloud-covered or invalid pixels are properly handled in analyses.
+// Uses parallel processing to handle multiple bands efficiently.
+// ==========================================================
 process set_NoData_parallel {
     input:
         tuple val(type), path(mosaic_band), val(band)
@@ -393,6 +408,12 @@ process set_NoData_parallel {
     """
 }
 
+// ==========================================================
+// MERGE_BANDS: Combine individual bands into a single mosaic
+// ----------------------------------------------------------
+// Merges multiple bands of the same type into a single multi-band raster.
+// Useful for creating comprehensive visualizations or analyses of the entire dataset.
+// ==========================================================
 process merge_bands {
     publishDir "${output_dir}", mode: 'copy'
     
@@ -420,21 +441,21 @@ process merge_bands {
 // ===============================================
 process generate_maps {
     
-    cache 'false'
+    // cache 'false'
 
     label 'rplotter'
 
     publishDir "${output_dir}", mode: 'copy'
 
     input:
-        tuple path(input_file), val(type), val(output_dir)
+        tuple path(input_file), val(type), val(output_dir), val(year)
 
     output:
-        tuple path("*.pdf"), val(type), val(output_dir)
+        tuple path("*.pdf"), val(type), val(output_dir), val(year)
 
     script:
     """
-    Rscript /scripts/plot_refl_sim.R ${input_file} . ${type}
+    Rscript /scripts/plot_refl_sim.R ${input_file} . ${type} ${year}
     """
 }
 
@@ -452,10 +473,10 @@ process generate_stats {
     publishDir "${output_dir}", mode: 'copy'
 
     input:
-        tuple path(composite), val(type), val(output_dir)
+        tuple path(composite), val(type), val(output_dir), val(year)
 
     output:
-        tuple path("${type}-stats.json"), path("${type}-stats.txt"),  val(type)
+        tuple path("${type}-stats.json"), path("${type}-stats.txt"), val(type)
 
     script:
     """

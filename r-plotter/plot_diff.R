@@ -33,6 +33,45 @@ legend <- tm_legend(
   height = 3.5,
   position = tm_pos_out("center", "bottom", pos.h = "center", pos.v = "TOP"))
 
+
+make_titled_pdf <- function(title, input_file, output_dir, output_file) {
+  tex_file <- paste0(output_dir, "/temp.tex")
+  
+  
+  tex <- sprintf('
+    \\documentclass{article}
+    \\usepackage[margin=0.8in]{geometry}
+    \\usepackage{pdfpages}
+    \\usepackage{titling}
+    \\usepackage{pdflscape} %% for landscape pages
+    \\setlength{\\parindent}{0pt}
+    \\begin{document}
+    
+    \\begin{landscape}
+      %% Title + included PDF in true landscape
+      \\includepdf[
+          pages=-,
+          landscape,           %% make the output page landscape
+          turn=false,          %% dont auto-rotate based on PDF flags
+          scale=0.95,
+          pagecommand={
+            \\thispagestyle{empty}  %% remove page number
+            \\vspace*{-5em}%%
+            {\\sffamily\\LARGE\\bfseries %s}\\\\
+          },
+          offset=0 0
+      ]{%s}
+    \\end{landscape}    
+    
+    \\end{document}
+  ', title, input_file)
+  
+  writeLines(tex, tex_file)
+  tinytex::latexmk(tex_file)                 # compiles to wrap_pdf_with_title.pdf
+  file.rename(paste0(output_dir, "/temp.pdf"), paste0(output_dir, "/", output_file))
+  file.remove(paste0(output_dir, "/temp.tex"))  # Clean up temporary file
+}
+
 ################
 ## Difference ##
 ################
@@ -136,4 +175,11 @@ tmap_save(
   width = 297,          # A4 width in inches (landscape)
   height = 210,         # A4 height in inches (landscape)
   units = "mm"
+)
+
+make_titled_pdf(
+  title = "Prosail Inversion Difference (2018 vs. 2024)",
+  input_file = paste0(output_dir, "/difference-map.pdf"),
+  output_dir = output_dir,
+  output_file = "difference-map.pdf"
 )

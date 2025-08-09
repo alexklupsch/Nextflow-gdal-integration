@@ -7,6 +7,7 @@ args <- commandArgs(trailingOnly = TRUE)
 input_file <- args[1]
 output_dir <- args[2]
 type <- args[3]
+year <- args[4]
 
 # Print for debugging
 cat("Input file:", input_file, "\n")
@@ -35,6 +36,45 @@ legend <- tm_legend(
               width = 20,
               height = 3.5,
               position = tm_pos_out("center", "bottom", pos.h = "center", pos.v = "top"))
+
+
+make_titled_pdf <- function(title, input_file, output_dir, output_file) {
+  tex_file <- paste0(output_dir, "/temp.tex")
+  
+  
+  tex <- sprintf('
+    \\documentclass{article}
+    \\usepackage[margin=0.8in]{geometry}
+    \\usepackage{pdfpages}
+    \\usepackage{titling}
+    \\usepackage{pdflscape} %% for landscape pages
+    \\setlength{\\parindent}{0pt}
+    \\begin{document}
+    
+    \\begin{landscape}
+      %% Title + included PDF in true landscape
+      \\includepdf[
+          pages=-,
+          landscape,           %% make the output page landscape
+          turn=false,          %% dont auto-rotate based on PDF flags
+          scale=0.95,
+          pagecommand={
+            \\thispagestyle{empty}  %% remove page number
+            \\vspace*{-5em}%%
+            {\\sffamily\\LARGE\\bfseries %s}\\\\
+          },
+          offset=0 0
+      ]{%s}
+    \\end{landscape}    
+    
+    \\end{document}
+  ', title, input_file)
+  
+  writeLines(tex, tex_file)
+  tinytex::latexmk(tex_file)                 # compiles to wrap_pdf_with_title.pdf
+  file.rename(paste0(output_dir, "/temp.pdf"), paste0(output_dir, "/", output_file))
+  file.remove(paste0(output_dir, "/temp.tex"))  # Clean up temporary file
+}
 
 #################
 ## Reflectance ##
@@ -176,6 +216,13 @@ if (type == "reflectance") {
     height = 210,         # A4 height in inches (landscape)
     units = "mm"
   )
+
+  make_titled_pdf(
+    title = paste("Sentinel-2 Reflectance Bands", year),
+    input_file = paste0(output_dir, "/reflectance-map.pdf"),
+    output_dir = output_dir,
+    output_file = "reflectance-map.pdf"
+  )
 }
 
 
@@ -283,5 +330,12 @@ if (type == "simulation") {
     width = 297,          # A4 width in inches (landscape)
     height = 210,         # A4 height in inches (landscape)
     units = "mm"
+  )
+
+  make_titled_pdf(
+    title = paste("Prosail Refletance Band Inversion", year),
+    input_file = paste0(output_dir, "/simulation-map.pdf"),
+    output_dir = output_dir,
+    output_file = "simulation-map.pdf"
   )
 }

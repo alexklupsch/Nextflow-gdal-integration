@@ -2,7 +2,11 @@
 FROM rocker/geospatial:latest
 
 # Install required R packages
-RUN R -e "install.packages(c('terra', 'geodata', 'tmap'), dependencies=TRUE)"
+RUN R -e "install.packages(c('terra', 'geodata', 'tmap', 'tinytex'), dependencies=TRUE)"
+
+# If tlmgr is available:
+RUN tlmgr update --self && \
+    tlmgr install pdfpages geometry titling pdflscape latexmk
 
 # Create working directory
 WORKDIR /scripts
