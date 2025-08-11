@@ -476,7 +476,7 @@ process generate_stats {
         tuple path(composite), val(type), val(output_dir), val(year)
 
     output:
-        tuple path("${type}-stats.json"), path("${type}-stats.txt"), val(type)
+        tuple path(composite), path("${type}-stats.json"), path("${type}-stats.txt"), val(type), val(year), val(output_dir)
 
     script:
     """
@@ -491,7 +491,41 @@ process generate_stats {
     """
 }
 
-// 
+// ===============================================
+// REPORT: Generate HTML report for processed data
+// -----------------------------------------------
+// Creates a comprehensive HTML report summarizing the processing steps, statistics, and visualizations.
+// The report includes maps, statistics, and metadata for each processed band.
+// Outputs the report and associated files to the specified output directory.
+// This is useful for documentation and sharing results with stakeholders.
+// ===============================================
+process generate_report {
+    
+    cache 'false'
 
+    label 'rreport'
 
+    publishDir "${output_dir}/reports/${type}", mode: 'copy'
 
+    input:
+        tuple path(composite), path(stats_json), path(stats_txt), val(type), val(year), val(output_dir)
+
+    output:
+        tuple path("report.html"), path("report_files"), val(type), val(year)
+
+    script:
+    """
+    set -euo pipefail
+
+    # Render a local copy so code executes in the NF work dir
+    cp /report/refl_sim/report.qmd ./report.qmd
+
+    quarto render ./report.qmd \
+        --metadata subtitle="${type}" \
+        --metadata description="${type}" \
+        -P input_raster:"${composite}" \
+        -P input_stats:"${stats_json}" \
+        -P type:"${type}" \
+        -P year:${year}
+    """
+}

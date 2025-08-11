@@ -9,7 +9,9 @@ include {
 
 include {
   calc_difference_parallel as calc_difference;
-  generate_maps
+  generate_maps;
+  generate_stats;
+  generate_report
 } from './modules/bi-temporal.nf'
 
 workflow {
@@ -37,4 +39,8 @@ workflow {
 
     difference
         | generate_maps
+
+    difference
+        | generate_stats
+        | generate_report
 }

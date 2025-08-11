@@ -32,7 +32,8 @@ include {
     set_NoData_parallel;
     merge_bands;
     generate_maps;
-    generate_stats
+    generate_stats;
+    generate_report
 } from './s2processing.nf'
 
 
@@ -173,6 +174,8 @@ workflow s2prosail {
         
     mosaics
         | generate_stats
+        | generate_report
+        // | view
 
         
     emit:

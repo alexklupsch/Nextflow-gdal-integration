@@ -105,3 +105,75 @@ process generate_maps {
     """
 }
 
+
+// =============================================
+// STATS: Generate statistics for each composite
+// ---------------------------------------------
+// Computes statistics (min, max, mean, stddev) for each composite raster.
+// Outputs JSON files with detailed stats for each band.
+// Useful for quality control and data exploration.
+// =============================================
+process generate_stats {
+    
+    label 'gdal'
+
+    publishDir "${params.output.difference}", mode: 'copy'
+
+    input:
+        path(difference)
+
+    output:
+        tuple path(difference), path("difference-stats.json"), path("difference-stats.txt"), val("difference")
+
+    script:
+    """
+    gdalinfo    \
+        -stats  \
+        -hist   \
+        -json   \
+        ${difference} > difference-stats.json 
+    gdalinfo    \
+        -stats  \
+        -hist   \
+        ${difference} > difference-stats.txt
+    """
+}
+
+// ===============================================
+// REPORT: Generate HTML report for processed data
+// -----------------------------------------------
+// Creates a comprehensive HTML report summarizing the processing steps, statistics, and visualizations.
+// The report includes maps, statistics, and metadata for each processed band.
+// Outputs the report and associated files to the specified output directory.
+// This is useful for documentation and sharing results with stakeholders.
+// ===============================================
+process generate_report {
+    
+    cache 'false'
+
+    label 'rreport'
+
+    publishDir "${params.output.difference}/report", mode: 'copy'
+
+    input:
+        tuple path(input_raster), path(stats_json), path(stats_txt), val(type)
+
+    output:
+        tuple path("report.html"), path("report_files")
+
+    script:
+    """
+    set -euo pipefail
+
+    # Render a local copy so code executes in the NF work dir
+    cp /report/diff/report.qmd ./report.qmd
+
+    quarto render ./report.qmd \
+        --metadata subtitle="Prosail Inversion Difference (2018 vs. 2024)" \
+        --metadata description="Report for the iversion difference image calculated between from the 2018 and 2024 scene." \
+        -P input_raster:"${input_raster}" \
+        -P input_stats:"${stats_json}" \
+        -P type:"${type}" 
+    """
+}
+
