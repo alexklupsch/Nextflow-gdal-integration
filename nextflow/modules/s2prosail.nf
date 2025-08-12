@@ -1,16 +1,6 @@
 #!/usr/bin/env nextflow
 nextflow.enable.dsl = 2
 
-/*
- * Reduced Sentinel-2 Processing Pipeline
- * This Nextflow pipeline performs the following:
- * - Unzips Sentinel-2 `.zip` products
- * - Extracts or translates specific bands to 20m resolution GeoTIFFs
- * - Rescales bands (shifting digital numbers by -1000)
- * - Calculates NDVI (Normalized Difference Vegetation Index)
- * - Creates a final multiband layerstack including all processed bands
- */
-
 //////////////////////////////////////////////////
 // WORKFLOW DEFINITION
 //////////////////////////////////////////////////
@@ -57,11 +47,11 @@ workflow s2prosail {
     main:
     s2_files = Channel
         .fromPath(input_files, type: 'dir')
-        .map { [ it, it.baseName ] }  // Tuple of (file path, ID)
+        .map { [ it, it.baseName ] }
 
 
-    def translated_bands = ['B02', 'B03', 'B04', 'B08']           // 10m bands to be resampled
-    def emitted_bands    = ['B05', 'B06', 'B07', 'B8A', 'B11', 'B12'] // 20m bands to be copied
+    def translated_bands = ['B02', 'B03', 'B04', 'B08']
+    def emitted_bands    = ['B05', 'B06', 'B07', 'B8A', 'B11', 'B12']
 
 
     translated = s2_files
@@ -93,33 +83,18 @@ workflow s2prosail {
 
     ndvi = allbands_cloud_mask
         .filter { tuple -> tuple[0].name.contains('B04') || tuple[0].name.contains('B08') }
-        .groupTuple(by: 1)  // Group by ID so we can pass both bands together
+        .groupTuple(by: 1)
         | calc_ndvi
-        | mask_ndvi  // Apply mask to NDVI values
+        | mask_ndvi
 
 
     merge = allbands_cloud_mask.mix(ndvi)
 
-
-    /* 
-    Final layerstack contains (all at 20 m resolution):
-        Band 1 = B02 (Blue, 490 nm)
-        Band 2 = B03 (Green, 560 nm)
-        Band 3 = B04 (Red, 665 nm)
-        Band 4 = B05 (Red Edge 1, 705 nm)
-        Band 5 = B06 (Red Edge 2, 740 nm)
-        Band 6 = B07 (Red Edge 3, 783 nm)
-        Band 7 = B08 (NIR, 842 nm)
-        Band 8 = B8A (NIR Narrow, 865 nm)S
-        Band 9 = B11 (SWIR 1, 1610 nm)
-        Band 10 = B12 (SWIR 2, 2190 nm)
-        Band 11 = NDVI (scaled × 10000) 
-    */
     composites = merge
         .groupTuple(by: 1)
         | layerstack
-        | map { [ it[0], it[1], it[1].substring(38, 44) ] }  // Extract the tile from filename
-        | groupTuple(by: 2)  // Group by tile for final output
+        | map { [ it[0], it[1], it[1].substring(38, 44) ] }
+        | groupTuple(by: 2)
         | composite
 
 
@@ -156,15 +131,15 @@ workflow s2prosail {
             def bandCount = 
                 type == "reflectance" ? 10 :
                 type == "simulation" ? 7 :
-                1  // default fallback
+                1 
             (1..bandCount).collect { band ->
                 [type, raster, band]
             }
         }
         | flatten()
-        | collate(3) // Group back into tuples of 4
+        | collate(3)
         | set_NoData_parallel
-        | groupTuple(by: [0]) // Group by type
+        | groupTuple(by: [0])
         | map { [ it[0], it[1], output_dir] }
         | merge_bands
         | map { [ it[0], it[1], it[2], year] }
@@ -175,7 +150,6 @@ workflow s2prosail {
     mosaics
         | generate_stats
         | generate_report
-        // | view
 
         
     emit:

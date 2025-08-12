@@ -1,15 +1,16 @@
 #!/usr/bin/env nextflow
 
 /////////////////////////////////
-// ProSail Processing Pipeline //
+// PROSAIL Processing Pipeline //
 /////////////////////////////////
 
 /*
  * ================================
  * # PROCESS DEFINITIONS OVERVIEW #
  * ================================
- * Each process in this Prosail Nextflow pipeline encapsulates a specific 
- * preprocessing or analysis task using the python prosail package.
+ *
+ * Each process in this PROSAIL Nextflow pipeline encapsulates a specific 
+ * preprocessing or analysis task using the python PROSAIL package.
  *
  * - generate_parameters
  *   Generates a CSV of random RTM input parameters based on specified bounds.
@@ -18,7 +19,7 @@
  *   Splits the full parameter set into smaller chunks for parallel simulation.
  *
  * - simulate_rtm
- *   Runs forward ProSAIL RTM simulations for each parameter chunk.
+ *   Runs forward PROSAIL RTM simulations for each parameter chunk.
  *
  * - resample_simulation
  *   Resamples simulated spectra using spectral response functions (SRFs).
@@ -37,7 +38,7 @@
 // ================================================
 // GENERATE_PARAMETERS: Create random RTM inputs
 // ------------------------------------------------
-// Generates a CSV file of randomly sampled ProSAIL input parameters,
+// Generates a CSV file of randomly sampled PROSAIL input parameters,
 // using min/max values defined in pipeline parameters.
 // This serves as the base LUT for forward simulation.
 // ================================================
@@ -93,9 +94,9 @@ process split_parameters {
 }
 
 // ================================================
-// SIMULATE_RTM: Run forward ProSAIL model
+// SIMULATE_RTM: Run forward PROSAIL model
 // ------------------------------------------------
-// Performs forward simulations of canopy reflectance using ProSAIL.
+// Performs forward simulations of canopy reflectance using PROSAIL.
 // Each chunk of parameters produces its own simulation output as CSV.
 // ================================================
 process simulate_rtm {

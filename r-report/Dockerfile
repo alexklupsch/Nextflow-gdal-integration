@@ -2,7 +2,7 @@
 FROM rocker/geospatial:latest
 
 # Install required R packages
-RUN R -e "install.packages(c('terra', 'geodata', 'tmap', 'jsonlite', 'dplyr', 'tibble',  'tidyr', 'purrr', 'stringr', 'gt', 'reactable', 'reactablefmtr', 'ggplot2', 'scales', 'sf', 'leaflet'), dependencies=TRUE)"
+RUN R -e "install.packages(c('terra', 'geodata', 'tmap', 'jsonlite', 'dplyr', 'tibble',  'tidyr', 'purrr', 'stringr', 'gt', 'reactable', 'reactablefmtr', 'ggplot2', 'scales', 'sf', 'leaflet', 'RColorBrewer', 'viridisLite'), dependencies=TRUE)"
 
 RUN mkdir -p /.cache/quarto && chmod -R 777 /.cache
 # # Install Quarto CLI

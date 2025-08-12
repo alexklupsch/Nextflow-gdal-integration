@@ -5,8 +5,9 @@ title-block-banner: true
 format:
   html:
     page-layout: full     # or "article", "custom"
-    fig-width: 14
-    fig-height: 14
+    fig-width: 10
+    fig-height: 10
+    lightbox: true
 params:
   input_raster: null
   input_stats: null
@@ -28,7 +29,8 @@ year <- params$year
 
 pkgs <- c(
   "terra", "geodata", "tmap", "jsonlite", "dplyr", "tibble",  "tidyr", "purrr", "stringr",
-  "gt", "reactable", "reactablefmtr", "ggplot2", "scales", "sf", "leaflet"
+  "gt", "reactable", "reactablefmtr", "ggplot2", "scales", "sf", "leaflet", "RColorBrewer",
+  "viridisLite"
 )
 # attach them (quietly)
 suppressPackageStartupMessages(
@@ -59,7 +61,7 @@ legend <- tm_legend(
 
 
 ```{r reflectance, echo=FALSE, results='hide', eval=(type=="reflectance")}
-raster <- terra::rast(input_raster)
+raster <- rast(input_raster)
 names(raster) <- c("B02", "B03", "B04", "B05", "B06", "B07", "B08", "B8A", "B11", "B12")
 ```
 
@@ -206,6 +208,78 @@ reactable(
 )
 ```
 
+```{r hist_helpers, echo=FALSE, results='hide'}
+# ---- palette helper ----------------------------------------------------------
+.get_palette_colors <- function(palette, n) {
+  v_funcs <- c("viridis","magma","plasma","inferno","cividis","turbo")
+  if (palette %in% v_funcs) {
+    return(do.call(getFromNamespace(palette, "viridisLite"), list(n = n)))
+  }
+  # Try RColorBrewer sets
+  if (requireNamespace("RColorBrewer", quietly = TRUE) &&
+      palette %in% rownames(RColorBrewer::brewer.pal.info)) {
+    maxc <- RColorBrewer::brewer.pal.info[palette, "maxcolors"]
+    base <- RColorBrewer::brewer.pal(min(9, maxc), palette)
+    return(grDevices::colorRampPalette(base)(n))
+  }
+  # Fallback to hcl.colors
+  return(grDevices::hcl.colors(n, palette = palette))
+}
+
+# ---- main function -----------------------------------------------------------
+plot_band_histogram <- function(band, palette = "viridis", xlab = NULL) {
+  stopifnot(!is.null(band$histogram$buckets),
+            !is.null(band$histogram$min),
+            !is.null(band$histogram$max))
+  
+  # Histogram info from stats JSON
+  buckets <- as.numeric(band$histogram$buckets)
+  n <- length(buckets)
+  minv <- as.numeric(band$histogram$min)
+  maxv <- as.numeric(band$histogram$max)
+  
+  # Bin centers and uniform bin width
+  breaks <- seq(minv, maxv, length.out = n + 1)
+  centers <- (breaks[-1] + breaks[-length(breaks)]) / 2
+  bin_width <- (maxv - minv) / n
+  
+  df <- data.frame(
+    bin = seq_len(n),
+    x = centers,
+    count = buckets
+  )
+  
+  # Colors along the palette gradient (one color per bin)
+  cols <- .get_palette_colors(palette, n)
+  
+  if (!requireNamespace("ggplot2", quietly = TRUE)) {
+    stop("Package 'ggplot2' is required. Please install it.")
+  }
+  ggplot2::ggplot(df, ggplot2::aes(x = x, y = count, fill = factor(bin))) +
+    ggplot2::geom_col(width = bin_width, color = NA, show.legend = FALSE) +
+    ggplot2::scale_fill_manual(values = cols) +
+    ggplot2::labs(
+      x = xlab,
+      y = "Pixel count",
+    ) +
+    ggplot2::theme_minimal(base_size = 24) +
+    ggplot2::theme(
+      panel.grid.minor = ggplot2::element_blank()
+    )
+}
+
+# Small helper like %||% (use right if left is NULL)
+`%||%` <- function(a, b) if (is.null(a)) b else a
+
+# ---- (optional) convenience wrapper -----------------------------------------
+# stats_json: full parsed stats object (list), band_index: 1-based
+plot_histogram_from_stats <- function(stats_json, band_index = 1, palette = "viridis", xlab = NULL) {
+  band <- stats_json$bands[[band_index]]
+  plot_band_histogram(band, palette = palette, xlab = xlab)
+}
+
+```
+
 
 #### Bands
 ::: {.panel-tabset}
@@ -215,7 +289,9 @@ if (type == "reflectance") {
   cat('## Band 02')
 }
 ```
+::: {layout-ncol=2}
 ```{r band_02, echo=FALSE, results='hide', eval=(type=="reflectance")}
+
 tm_shape(raster$B02) +
 tm_raster(
   col.scale = tm_scale_continuous(values = "viridis"),
@@ -225,13 +301,20 @@ tm_basemap("CartoDB.PositronNoLabels") +
 tm_graticules(n.x = 3, n.y = 2) +
 layout(label = "Blue (cw = 490nm, bw = 65nm)")
 ```
+```{r band_02_hist, echo=FALSE, results='hide', eval=(type=="reflectance")}
+
+plot_band_histogram(j$bands[[1]], palette = "viridis", xlab = names(raster)[1])
+```
+:::
 
 ```{r, results='asis', echo=FALSE}
 if (type == "reflectance") {
   cat('## Band 03')
 }
 ```
+::: {layout-ncol=2}
 ```{r band_03, echo=FALSE, results='hide', eval=(type=="reflectance")}
+
 tm_shape(raster$B03) +
 tm_raster(
   col.scale = tm_scale_continuous(values = "viridis"),
@@ -241,13 +324,20 @@ tm_basemap("CartoDB.PositronNoLabels") +
 tm_graticules(n.x = 3, n.y = 2) +
 layout(label = "Green (cw = 560nm, bw = 35nm)")
 ```
+```{r band_03_hist, echo=FALSE, results='hide', eval=(type=="reflectance")}
+
+plot_band_histogram(j$bands[[2]], palette = "viridis", xlab = names(raster)[2])
+```
+:::
 
 ```{r, results='asis', echo=FALSE}
 if (type == "reflectance") {
   cat('## Band 04')
 }
 ```
+::: {layout-ncol=2}
 ```{r band_04, echo=FALSE, results='hide', eval=(type=="reflectance")}
+
 tm_shape(raster$B04) +
 tm_raster(
   col.scale = tm_scale_continuous(values = "viridis"),
@@ -257,13 +347,20 @@ tm_basemap("CartoDB.PositronNoLabels") +
 tm_graticules(n.x = 3, n.y = 2) +
 layout(label = "Red (cw = 665nm, bw = 30nm)")
 ```
+```{r band_04_hist, echo=FALSE, results='hide', eval=(type=="reflectance")}
+
+plot_band_histogram(j$bands[[3]], palette = "viridis", xlab = names(raster)[3])
+```
+:::
 
 ```{r, results='asis', echo=FALSE}
 if (type == "reflectance") {
   cat('## Band 05')
 }
 ```
+::: {layout-ncol=2}
 ```{r band_05, echo=FALSE, results='hide', eval=(type=="reflectance")}
+
 tm_shape(raster$B05) +
 tm_raster(
   col.scale = tm_scale_continuous(values = "viridis"),
@@ -273,13 +370,20 @@ tm_basemap("CartoDB.PositronNoLabels") +
 tm_graticules(n.x = 3, n.y = 2) +
 layout(label = "Red Edge (cw = 705nm, bw = 15nm)")
 ```
+```{r band_05_hist, echo=FALSE, results='hide', eval=(type=="reflectance")}
+
+plot_band_histogram(j$bands[[4]], palette = "viridis", xlab = names(raster)[4])
+```
+:::
 
 ```{r, results='asis', echo=FALSE}
 if (type == "reflectance") {
   cat('## Band 06')
 }
 ```
+::: {layout-ncol=2}
 ```{r band_06, echo=FALSE, results='hide', eval=(type=="reflectance")}
+
 tm_shape(raster$B06) +
 tm_raster(
   col.scale = tm_scale_continuous(values = "viridis"),
@@ -289,13 +393,20 @@ tm_basemap("CartoDB.PositronNoLabels") +
 tm_graticules(n.x = 3, n.y = 2) +
 layout(label = "Red Edge (cw = 740nm, bw = 15nm)")
 ```
+```{r band_06_hist, echo=FALSE, results='hide', eval=(type=="reflectance")}
+
+plot_band_histogram(j$bands[[5]], palette = "viridis", xlab = names(raster)[5])
+```
+:::
 
 ```{r, results='asis', echo=FALSE}
 if (type == "reflectance") {
   cat('## Band 07')
 }
 ```
+::: {layout-ncol=2}
 ```{r band_07, echo=FALSE, results='hide', eval=(type=="reflectance")}
+
 tm_shape(raster$B07) +
 tm_raster(
   col.scale = tm_scale_continuous(values = "viridis"),
@@ -305,13 +416,20 @@ tm_basemap("CartoDB.PositronNoLabels") +
 tm_graticules(n.x = 3, n.y = 2) +
 layout(label = "Red Edge (cw = 783nm, bw = 20nm)")
 ```
+```{r band_07_hist, echo=FALSE, results='hide', eval=(type=="reflectance")}
+
+plot_band_histogram(j$bands[[6]], palette = "viridis", xlab = names(raster)[6])
+```
+:::
 
 ```{r, results='asis', echo=FALSE}
 if (type == "reflectance") {
   cat('## Band 08')
 }
 ```
+::: {layout-ncol=2}
 ```{r band_08, echo=FALSE, results='hide', eval=(type=="reflectance")}
+
 tm_shape(raster$B08) +
 tm_raster(
   col.scale = tm_scale_continuous(values = "viridis"),
@@ -321,13 +439,20 @@ tm_basemap("CartoDB.PositronNoLabels") +
 tm_graticules(n.x = 3, n.y = 2) +
 layout(label = "NIR (cw = 842nm, bw = 115nm)")
 ```
+```{r band_08_hist, echo=FALSE, results='hide', eval=(type=="reflectance")}
+
+plot_band_histogram(j$bands[[7]], palette = "viridis", xlab = names(raster)[7])
+```
+:::
 
 ```{r, results='asis', echo=FALSE}
 if (type == "reflectance") {
   cat('## Band 8A')
 }
 ```
+::: {layout-ncol=2}
 ```{r band_8A, echo=FALSE, results='hide', eval=(type=="reflectance")}
+
 tm_shape(raster$B8A) +
 tm_raster(
   col.scale = tm_scale_continuous(values = "viridis"),
@@ -337,13 +462,20 @@ tm_basemap("CartoDB.PositronNoLabels") +
 tm_graticules(n.x = 3, n.y = 2) +
 layout(label = "NIR (cw = 865nm, bw = 20nm)")
 ```
+```{r band_8A_hist, echo=FALSE, results='hide', eval=(type=="reflectance")}
+
+plot_band_histogram(j$bands[[8]], palette = "viridis", xlab = names(raster)[8])
+```
+:::
 
 ```{r, results='asis', echo=FALSE}
 if (type == "reflectance") {
   cat('## Band 11')
 }
 ```
+::: {layout-ncol=2}
 ```{r band_11, echo=FALSE, results='hide', eval=(type=="reflectance")}
+
 tm_shape(raster$B11) +
 tm_raster(
   col.scale = tm_scale_continuous(values = "viridis"),
@@ -353,13 +485,20 @@ tm_basemap("CartoDB.PositronNoLabels") +
 tm_graticules(n.x = 3, n.y = 2) +
 layout(label = "SWIR (cw = 1610nm, bw = 90nm)")
 ```
+```{r band_11_hist, echo=FALSE, results='hide', eval=(type=="reflectance")}
+
+plot_band_histogram(j$bands[[9]], palette = "viridis", xlab = names(raster)[9])
+```
+:::
 
 ```{r, results='asis', echo=FALSE}
 if (type == "reflectance") {
   cat('## Band 12')
 }
 ```
+::: {layout-ncol=2}
 ```{r band_12, echo=FALSE, results='hide', eval=(type=="reflectance")}
+
 tm_shape(raster$B12) +
 tm_raster(
   col.scale = tm_scale_continuous(values = "viridis"),
@@ -369,7 +508,11 @@ tm_basemap("CartoDB.PositronNoLabels") +
 tm_graticules(n.x = 3, n.y = 2) +
 layout(label = "SWIR (cw = 2190nm, bw = 180nm)")
 ```
+```{r band_12_hist, echo=FALSE, results='hide', eval=(type=="reflectance")}
 
+plot_band_histogram(j$bands[[10]], palette = "viridis", xlab = names(raster)[10])
+```
+:::
 
 
 
@@ -379,7 +522,9 @@ if (type == "simulation") {
   cat('## N')
 }
 ```
+::: {layout-ncol=2}
 ```{r N, echo=FALSE, results='hide', eval=(type=="simulation")}
+
 tm_shape(raster$N) +
 tm_raster(
   col.scale = tm_scale_continuous(values = "viridis"),
@@ -389,13 +534,20 @@ tm_basemap("CartoDB.PositronNoLabels") +
 tm_graticules(n.x = 3, n.y = 2) +
 layout(label = "Leaf Structure Parameter")
 ```
+```{r N_hist, echo=FALSE, results='hide', eval=(type=="simulation")}
+
+plot_band_histogram(j$bands[[1]], palette = "viridis", xlab = names(raster)[1])
+```
+:::
 
 ```{r, results='asis', echo=FALSE}
 if (type == "simulation") {
   cat('## cab')
 }
 ```
+::: {layout-ncol=2}
 ```{r cab, echo=FALSE, results='hide', eval=(type=="simulation")}
+
 tm_shape(raster$`cab [ug/cm²]`) +
 tm_raster(
   col.scale = tm_scale_continuous(values = "viridis"),
@@ -405,13 +557,20 @@ tm_basemap("CartoDB.PositronNoLabels") +
 tm_graticules(n.x = 3, n.y = 2) +
 layout(label = "Chlorophyll a + b Concentration")
 ```
+```{r cab_hist, echo=FALSE, results='hide', eval=(type=="simulation")}
+
+plot_band_histogram(j$bands[[2]], palette = "viridis", xlab = names(raster)[2])
+```
+:::
 
 ```{r, results='asis', echo=FALSE}
 if (type == "simulation") {
   cat('## cbrown')
 }
 ```
+::: {layout-ncol=2}
 ```{r cbrown, echo=FALSE, results='hide', eval=(type=="simulation")}
+
 tm_shape(raster$cbrown) +
 tm_raster(
   col.scale = tm_scale_continuous(values = "viridis"),
@@ -421,13 +580,20 @@ tm_basemap("CartoDB.PositronNoLabels") +
 tm_graticules(n.x = 3, n.y = 2) +
 layout(label = "Brown Pigment")
 ```
+```{r cbrown_hist, echo=FALSE, results='hide', eval=(type=="simulation")}
+
+plot_band_histogram(j$bands[[3]], palette = "viridis", xlab = names(raster)[3])
+```
+:::
 
 ```{r, results='asis', echo=FALSE}
 if (type == "simulation") {
   cat('## caw')
 }
 ```
+::: {layout-ncol=2}
 ```{r caw, echo=FALSE, results='hide', eval=(type=="simulation")}
+
 tm_shape(raster$`caw [cm]`) +
 tm_raster(
   col.scale = tm_scale_continuous(values = "viridis"),
@@ -437,13 +603,20 @@ tm_basemap("CartoDB.PositronNoLabels") +
 tm_graticules(n.x = 3, n.y = 2) +
 layout(label = "Equivalent Water Thickiness")
 ```
+```{r caw_hist, echo=FALSE, results='hide', eval=(type=="simulation")}
+
+plot_band_histogram(j$bands[[4]], palette = "viridis", xlab = names(raster)[4])
+```
+:::
 
 ```{r, results='asis', echo=FALSE}
 if (type == "simulation") {
   cat('## cm')
 }
 ```
+::: {layout-ncol=2}
 ```{r cm, echo=FALSE, results='hide', eval=(type=="simulation")}
+
 tm_shape(raster$`cm [g/cm²]`) +
 tm_raster(
   col.scale = tm_scale_continuous(values = "viridis"),
@@ -453,13 +626,20 @@ tm_basemap("CartoDB.PositronNoLabels") +
 tm_graticules(n.x = 3, n.y = 2) +
 layout(label = "Dry Matter Content")
 ```
+```{r cm_hist, echo=FALSE, results='hide', eval=(type=="simulation")}
+
+plot_band_histogram(j$bands[[5]], palette = "viridis", xlab = names(raster)[5])
+```
+:::
 
 ```{r, results='asis', echo=FALSE}
 if (type == "simulation") {
   cat('## lidfa')
 }
 ```
+::: {layout-ncol=2}
 ```{r lidfa, echo=FALSE, results='hide', eval=(type=="simulation")}
+
 tm_shape(raster$lidfa) +
 tm_raster(
   col.scale = tm_scale_continuous(values = "viridis"),
@@ -469,13 +649,20 @@ tm_basemap("CartoDB.PositronNoLabels") +
 tm_graticules(n.x = 3, n.y = 2) +
 layout(label = "Leaf Angle Distribution")
 ```
+```{r lidfa_hist, echo=FALSE, results='hide', eval=(type=="simulation")}
+
+plot_band_histogram(j$bands[[6]], palette = "viridis", xlab = names(raster)[6])
+```
+:::
 
 ```{r, results='asis', echo=FALSE}
 if (type == "simulation") {
   cat('## lai')
 }
 ```
+::: {layout-ncol=2}
 ```{r lai, echo=FALSE, results='hide', eval=(type=="simulation")}
+
 tm_shape(raster$lai) +
 tm_raster(
   col.scale = tm_scale_continuous(values = "viridis"),
@@ -485,6 +672,11 @@ tm_basemap("CartoDB.PositronNoLabels") +
 tm_graticules(n.x = 3, n.y = 2) +
 layout(label = "Leaf Area Index")
 ```
+```{r lai_hist, echo=FALSE, results='hide', eval=(type=="simulation")}
+
+plot_band_histogram(j$bands[[7]], palette = "viridis", xlab = names(raster)[7])
+```
+:::
 
 :::
 

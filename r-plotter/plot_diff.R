@@ -178,7 +178,7 @@ tmap_save(
 )
 
 make_titled_pdf(
-  title = "Prosail Inversion Difference (2018 vs. 2024)",
+  title = "PROSAIL Inversion Difference (2018 vs. 2024)",
   input_file = paste0(output_dir, "/difference-map.pdf"),
   output_dir = output_dir,
   output_file = "difference-map.pdf"

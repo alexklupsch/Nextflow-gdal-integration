@@ -7,6 +7,7 @@ format:
     page-layout: full     # or "article", "custom"
     fig-width: 14
     fig-height: 14
+    lightbox: true
 params:
   input_raster: null
   input_stats: null
@@ -27,7 +28,8 @@ type <- params$type
 
 pkgs <- c(
   "terra", "geodata", "tmap", "jsonlite", "dplyr", "tibble",  "tidyr", "purrr", "stringr",
-  "gt", "reactable", "reactablefmtr", "ggplot2", "scales", "sf", "leaflet"
+  "gt", "reactable", "reactablefmtr", "ggplot2", "scales", "sf", "leaflet", "RColorBrewer",
+  "viridisLite"
 )
 # attach them (quietly)
 suppressPackageStartupMessages(
@@ -197,6 +199,78 @@ reactable(
 )
 ```
 
+```{r hist_helpers, echo=FALSE, results='hide'}
+# ---- palette helper ----------------------------------------------------------
+.get_palette_colors <- function(palette, n) {
+  v_funcs <- c("viridis","magma","plasma","inferno","cividis","turbo")
+  if (palette %in% v_funcs) {
+    return(do.call(getFromNamespace(palette, "viridisLite"), list(n = n)))
+  }
+  # Try RColorBrewer sets
+  if (requireNamespace("RColorBrewer", quietly = TRUE) &&
+      palette %in% rownames(RColorBrewer::brewer.pal.info)) {
+    maxc <- RColorBrewer::brewer.pal.info[palette, "maxcolors"]
+    base <- RColorBrewer::brewer.pal(min(9, maxc), palette)
+    return(grDevices::colorRampPalette(base)(n))
+  }
+  # Fallback to hcl.colors
+  return(grDevices::hcl.colors(n, palette = palette))
+}
+
+# ---- main function -----------------------------------------------------------
+plot_band_histogram <- function(band, palette = "viridis", xlab = NULL) {
+  stopifnot(!is.null(band$histogram$buckets),
+            !is.null(band$histogram$min),
+            !is.null(band$histogram$max))
+  
+  # Histogram info from stats JSON
+  buckets <- as.numeric(band$histogram$buckets)
+  n <- length(buckets)
+  minv <- as.numeric(band$histogram$min)
+  maxv <- as.numeric(band$histogram$max)
+  
+  # Bin centers and uniform bin width
+  breaks <- seq(minv, maxv, length.out = n + 1)
+  centers <- (breaks[-1] + breaks[-length(breaks)]) / 2
+  bin_width <- (maxv - minv) / n
+  
+  df <- data.frame(
+    bin = seq_len(n),
+    x = centers,
+    count = buckets
+  )
+  
+  # Colors along the palette gradient (one color per bin)
+  cols <- .get_palette_colors(palette, n)
+  
+  if (!requireNamespace("ggplot2", quietly = TRUE)) {
+    stop("Package 'ggplot2' is required. Please install it.")
+  }
+  ggplot2::ggplot(df, ggplot2::aes(x = x, y = count, fill = factor(bin))) +
+    ggplot2::geom_col(width = bin_width, color = NA, show.legend = FALSE) +
+    ggplot2::scale_fill_manual(values = cols) +
+    ggplot2::labs(
+      x = xlab,
+      y = "Pixel count",
+    ) +
+    ggplot2::theme_minimal(base_size = 24) +
+    ggplot2::theme(
+      panel.grid.minor = ggplot2::element_blank()
+    )
+}
+
+# Small helper like %||% (use right if left is NULL)
+`%||%` <- function(a, b) if (is.null(a)) b else a
+
+# ---- (optional) convenience wrapper -----------------------------------------
+# stats_json: full parsed stats object (list), band_index: 1-based
+plot_histogram_from_stats <- function(stats_json, band_index = 1, palette = "viridis", xlab = NULL) {
+  band <- stats_json$bands[[band_index]]
+  plot_band_histogram(band, palette = palette, xlab = xlab)
+}
+
+```
+
 
 #### Bands
 ::: {.panel-tabset}
@@ -207,6 +281,7 @@ if (type == "difference") {
   cat('## N')
 }
 ```
+::: {layout-ncol=2}
 ```{r N, echo=FALSE, results='hide', eval=(type=="difference")}
 tm_shape(raster$N) +
 tm_raster(
@@ -217,12 +292,18 @@ tm_basemap("CartoDB.PositronNoLabels") +
 tm_graticules(n.x = 3, n.y = 2) +
 layout(label = "Leaf Structure Parameter")
 ```
+```{r N_hist, echo=FALSE, results='hide', eval=(type=="difference")}
+
+plot_band_histogram(j$bands[[1]], palette = "RdYlGn", xlab = names(raster)[1])
+```
+:::
 
 ```{r, results='asis', echo=FALSE}
 if (type == "difference") {
   cat('## cab')
 }
 ```
+::: {layout-ncol=2}
 ```{r cab, echo=FALSE, results='hide', eval=(type=="difference")}
 tm_shape(raster$`cab [ug/cm²]`) +
 tm_raster(
@@ -233,12 +314,18 @@ tm_basemap("CartoDB.PositronNoLabels") +
 tm_graticules(n.x = 3, n.y = 2) +
 layout(label = "Chlorophyll a + b Concentration")
 ```
+```{r cab_hist, echo=FALSE, results='hide', eval=(type=="difference")}
+
+plot_band_histogram(j$bands[[2]], palette = "RdYlGn", xlab = names(raster)[2])
+```
+:::
 
 ```{r, results='asis', echo=FALSE}
 if (type == "difference") {
   cat('## cbrown')
 }
 ```
+::: {layout-ncol=2}
 ```{r cbrown, echo=FALSE, results='hide', eval=(type=="difference")}
 tm_shape(raster$cbrown) +
 tm_raster(
@@ -249,12 +336,18 @@ tm_basemap("CartoDB.PositronNoLabels") +
 tm_graticules(n.x = 3, n.y = 2) +
 layout(label = "Brown Pigment")
 ```
+```{r cbrown_hist, echo=FALSE, results='hide', eval=(type=="difference")}
+
+plot_band_histogram(j$bands[[3]], palette = "RdYlGn", xlab = names(raster)[3])
+```
+:::
 
 ```{r, results='asis', echo=FALSE}
 if (type == "difference") {
   cat('## caw')
 }
 ```
+::: {layout-ncol=2}
 ```{r caw, echo=FALSE, results='hide', eval=(type=="difference")}
 tm_shape(raster$`caw [cm]`) +
 tm_raster(
@@ -265,12 +358,18 @@ tm_basemap("CartoDB.PositronNoLabels") +
 tm_graticules(n.x = 3, n.y = 2) +
 layout(label = "Equivalent Water Thickiness")
 ```
+```{r caw_hist, echo=FALSE, results='hide', eval=(type=="difference")}
+
+plot_band_histogram(j$bands[[4]], palette = "RdYlGn", xlab = names(raster)[4])
+```
+:::
 
 ```{r, results='asis', echo=FALSE}
 if (type == "difference") {
   cat('## cm')
 }
 ```
+::: {layout-ncol=2}
 ```{r cm, echo=FALSE, results='hide', eval=(type=="difference")}
 tm_shape(raster$`cm [g/cm²]`) +
 tm_raster(
@@ -281,12 +380,18 @@ tm_basemap("CartoDB.PositronNoLabels") +
 tm_graticules(n.x = 3, n.y = 2) +
 layout(label = "Dry Matter Content")
 ```
+```{r cm_hist, echo=FALSE, results='hide', eval=(type=="difference")}
+
+plot_band_histogram(j$bands[[5]], palette = "RdYlGn", xlab = names(raster)[5])
+```
+:::
 
 ```{r, results='asis', echo=FALSE}
 if (type == "difference") {
   cat('## lidfa')
 }
 ```
+::: {layout-ncol=2}
 ```{r lidfa, echo=FALSE, results='hide', eval=(type=="difference")}
 tm_shape(raster$lidfa) +
 tm_raster(
@@ -297,12 +402,18 @@ tm_basemap("CartoDB.PositronNoLabels") +
 tm_graticules(n.x = 3, n.y = 2) +
 layout(label = "Leaf Angle Distribution")
 ```
+```{r lidfa_hist, echo=FALSE, results='hide', eval=(type=="difference")}
+
+plot_band_histogram(j$bands[[6]], palette = "RdYlGn", xlab = names(raster)[6])
+```
+:::
 
 ```{r, results='asis', echo=FALSE}
 if (type == "difference") {
   cat('## lai')
 }
 ```
+::: {layout-ncol=2}
 ```{r lai, echo=FALSE, results='hide', eval=(type=="difference")}
 tm_shape(raster$lai) +
 tm_raster(
@@ -313,6 +424,11 @@ tm_basemap("CartoDB.PositronNoLabels") +
 tm_graticules(n.x = 3, n.y = 2) +
 layout(label = "Leaf Area Index")
 ```
+```{r lai_hist, echo=FALSE, results='hide', eval=(type=="difference")}
+
+plot_band_histogram(j$bands[[7]], palette = "RdYlGn", xlab = names(raster)[7])
+```
+:::
 
 :::
 

@@ -333,7 +333,7 @@ if (type == "simulation") {
   )
 
   make_titled_pdf(
-    title = paste("Prosail Refletance Band Inversion", year),
+    title = paste("PROSAIL Refletance Band Inversion", year),
     input_file = paste0(output_dir, "/simulation-map.pdf"),
     output_dir = output_dir,
     output_file = "simulation-map.pdf"
