@@ -532,12 +532,14 @@ process generate_report {
                                 null  // default fallback
 
     """
+    set -euo pipefail
+
     # Render a local copy so code executes in the NF work dir
     cp /report/refl_sim/report.qmd ./report.qmd
 
     quarto render ./report.qmd \
-        --metadata subtitle=${subtitle} \
-        --metadata description=${description} \
+        --metadata subtitle="${subtitle}" \
+        --metadata description="${description}" \
         -P input_raster:"${mosaic}" \
         -P input_stats:"${stats_json}" \
         -P type:"${type}" \

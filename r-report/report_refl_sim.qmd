@@ -67,7 +67,7 @@ names(raster) <- c("B02", "B03", "B04", "B05", "B06", "B07", "B08", "B8A", "B11"
 
 ```{r simulation, echo=FALSE, results='hide', eval=(type=="simulation")}
 raster <- rast(input_raster)
-names(raster) <- c("N", "cab [ug/cm²]", "cbrown", "caw [cm]", "cm [g/cm²]", "lidfa", "lai")
+names(raster) <- c("N", "cab [ug/cm²]", "cbrown", "caw [cm]", "cm [g/cm²]", "lai", "mad")
 ```
 
 
@@ -634,29 +634,6 @@ plot_band_histogram(j$bands[[5]], palette = "viridis", xlab = names(raster)[5])
 
 ```{r, results='asis', echo=FALSE}
 if (type == "simulation") {
-  cat('## lidfa')
-}
-```
-::: {layout-ncol=2}
-```{r lidfa, echo=FALSE, results='hide', eval=(type=="simulation")}
-
-tm_shape(raster$lidfa) +
-tm_raster(
-  col.scale = tm_scale_continuous(values = "viridis"),
-  col.legend = legend
-) +
-tm_basemap("CartoDB.PositronNoLabels") +
-tm_graticules(n.x = 3, n.y = 2) +
-layout(label = "Leaf Angle Distribution")
-```
-```{r lidfa_hist, echo=FALSE, results='hide', eval=(type=="simulation")}
-
-plot_band_histogram(j$bands[[6]], palette = "viridis", xlab = names(raster)[6])
-```
-:::
-
-```{r, results='asis', echo=FALSE}
-if (type == "simulation") {
   cat('## lai')
 }
 ```
@@ -673,6 +650,29 @@ tm_graticules(n.x = 3, n.y = 2) +
 layout(label = "Leaf Area Index")
 ```
 ```{r lai_hist, echo=FALSE, results='hide', eval=(type=="simulation")}
+
+plot_band_histogram(j$bands[[6]], palette = "viridis", xlab = names(raster)[6])
+```
+:::
+
+```{r, results='asis', echo=FALSE}
+if (type == "simulation") {
+  cat('## mad')
+}
+```
+::: {layout-ncol=2}
+```{r mad, echo=FALSE, results='hide', eval=(type=="simulation")}
+
+tm_shape(raster$mad) +
+tm_raster(
+  col.scale = tm_scale_continuous(values = "viridis"),
+  col.legend = legend
+) +
+tm_basemap("CartoDB.PositronNoLabels") +
+tm_graticules(n.x = 3, n.y = 2) +
+layout(label = "Mean Absolute Difference")
+```
+```{r mad_hist, echo=FALSE, results='hide', eval=(type=="simulation")}
 
 plot_band_histogram(j$bands[[7]], palette = "viridis", xlab = names(raster)[7])
 ```

@@ -61,7 +61,7 @@ legend <- tm_legend(
 
 ```{r difference, echo=FALSE, results='hide'}
 raster <- rast(input_raster)
-names(raster) <- c("N", "cab [ug/cm²]", "cbrown", "caw [cm]", "cm [g/cm²]", "lidfa", "lai")
+names(raster) <- c("N", "cab [ug/cm²]", "cbrown", "caw [cm]", "cm [g/cm²]", "lai", "mad")
 ```
 
 
@@ -285,7 +285,7 @@ if (type == "difference") {
 ```{r N, echo=FALSE, results='hide', eval=(type=="difference")}
 tm_shape(raster$N) +
 tm_raster(
-  col.scale = tm_scale_intervals(n = 5, values = "brewer.rd_yl_gn"),
+  col.scale = tm_scale_intervals(midpoint = 0, values = "brewer.rd_yl_gn"),
   col.legend = legend
 ) +
 tm_basemap("CartoDB.PositronNoLabels") +
@@ -307,7 +307,7 @@ if (type == "difference") {
 ```{r cab, echo=FALSE, results='hide', eval=(type=="difference")}
 tm_shape(raster$`cab [ug/cm²]`) +
 tm_raster(
-  col.scale = tm_scale_intervals(n = 5, values = "brewer.rd_yl_gn"),
+  col.scale = tm_scale_intervals(midpoint = 0, values = "brewer.rd_yl_gn"),
   col.legend = legend
 ) +
 tm_basemap("CartoDB.PositronNoLabels") +
@@ -329,7 +329,7 @@ if (type == "difference") {
 ```{r cbrown, echo=FALSE, results='hide', eval=(type=="difference")}
 tm_shape(raster$cbrown) +
 tm_raster(
-  col.scale = tm_scale_intervals(n = 5, values = "brewer.rd_yl_gn"),
+  col.scale = tm_scale_intervals(midpoint = 0, values = "brewer.rd_yl_gn"),
   col.legend = legend
 ) +
 tm_basemap("CartoDB.PositronNoLabels") +
@@ -351,7 +351,7 @@ if (type == "difference") {
 ```{r caw, echo=FALSE, results='hide', eval=(type=="difference")}
 tm_shape(raster$`caw [cm]`) +
 tm_raster(
-  col.scale = tm_scale_intervals(n = 5, values = "brewer.rd_yl_gn"),
+  col.scale = tm_scale_intervals(midpoint = 0, values = "brewer.rd_yl_gn"),
   col.legend = legend
 ) +
 tm_basemap("CartoDB.PositronNoLabels") +
@@ -373,7 +373,7 @@ if (type == "difference") {
 ```{r cm, echo=FALSE, results='hide', eval=(type=="difference")}
 tm_shape(raster$`cm [g/cm²]`) +
 tm_raster(
-  col.scale = tm_scale_intervals(n = 5, values = "brewer.rd_yl_gn"),
+  col.scale = tm_scale_intervals(midpoint = 0, values = "brewer.rd_yl_gn"),
   col.legend = legend
 ) +
 tm_basemap("CartoDB.PositronNoLabels") +
@@ -388,28 +388,6 @@ plot_band_histogram(j$bands[[5]], palette = "RdYlGn", xlab = names(raster)[5])
 
 ```{r, results='asis', echo=FALSE}
 if (type == "difference") {
-  cat('## lidfa')
-}
-```
-::: {layout-ncol=2}
-```{r lidfa, echo=FALSE, results='hide', eval=(type=="difference")}
-tm_shape(raster$lidfa) +
-tm_raster(
-  col.scale = tm_scale_intervals(n = 5, values = "brewer.rd_yl_gn"),
-  col.legend = legend
-) +
-tm_basemap("CartoDB.PositronNoLabels") +
-tm_graticules(n.x = 3, n.y = 2) +
-layout(label = "Leaf Angle Distribution")
-```
-```{r lidfa_hist, echo=FALSE, results='hide', eval=(type=="difference")}
-
-plot_band_histogram(j$bands[[6]], palette = "RdYlGn", xlab = names(raster)[6])
-```
-:::
-
-```{r, results='asis', echo=FALSE}
-if (type == "difference") {
   cat('## lai')
 }
 ```
@@ -417,7 +395,7 @@ if (type == "difference") {
 ```{r lai, echo=FALSE, results='hide', eval=(type=="difference")}
 tm_shape(raster$lai) +
 tm_raster(
-  col.scale = tm_scale_intervals(n = 5, values = "brewer.rd_yl_gn"),
+  col.scale = tm_scale_intervals(midpoint = 0, values = "brewer.rd_yl_gn"),
   col.legend = legend
 ) +
 tm_basemap("CartoDB.PositronNoLabels") +
@@ -426,9 +404,31 @@ layout(label = "Leaf Area Index")
 ```
 ```{r lai_hist, echo=FALSE, results='hide', eval=(type=="difference")}
 
-plot_band_histogram(j$bands[[7]], palette = "RdYlGn", xlab = names(raster)[7])
+plot_band_histogram(j$bands[[6]], palette = "RdYlGn", xlab = names(raster)[6])
 ```
 :::
+
+<!-- ```{r, results='asis', echo=FALSE}
+if (type == "difference") {
+  cat('## mad')
+}
+```
+::: {layout-ncol=2}
+```{r mad, echo=FALSE, results='hide', eval=(type=="difference")}
+tm_shape(raster$mad) +
+tm_raster(
+  col.scale = tm_scale_intervals(style = "fisher", n = 3, midpoint = 0, values = "brewer.rd_yl_gn"),
+  col.legend = legend
+) +
+tm_basemap("CartoDB.PositronNoLabels") +
+tm_graticules(n.x = 3, n.y = 2) +
+layout(label = "Mean Absolute Difference")
+```
+```{r mad_hist, echo=FALSE, results='hide', eval=(type=="difference")}
+
+plot_band_histogram(j$bands[[7]], palette = "RdYlGn", xlab = names(raster)[7])
+```
+::: -->
 
 :::
 

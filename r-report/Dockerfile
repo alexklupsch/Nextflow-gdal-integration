@@ -26,7 +26,6 @@ RUN mkdir -p /report
 COPY report_refl_sim.qmd /report/refl_sim/report.qmd
 COPY report_diff.qmd /report/diff/report.qmd
 
-
 # Make /report and its contents writable for all users
 RUN chmod -R 777 /report
 

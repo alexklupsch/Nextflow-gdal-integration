@@ -77,7 +77,7 @@ make_titled_pdf <- function(title, input_file, output_dir, output_file) {
 ################
 
 difference <- rast(input_file)
-names(difference) <- c("N", "cab [ug/cm²]", "cbrown", "caw [cm]", "cm [g/cm²]", "lidfa", "lai")
+names(difference) <- c("N", "cab [ug/cm²]", "cbrown", "caw [cm]", "cm [g/cm²]", "lai", "mad")
 
 # N
 N <-
@@ -134,17 +134,6 @@ cm <-
   tm_graticules(n.x = 3, n.y = 2) +
   layout(label = "Dry Matter Content")
 
-# lidfa
-lidfa <-
-  tm_shape(difference$lidfa) +
-  tm_raster(
-    col.scale = tm_scale_intervals(n = 5, values = "brewer.rd_yl_gn"),
-    col.legend = legend
-  ) +
-  tm_basemap("CartoDB.PositronNoLabels") +
-  tm_graticules(n.x = 3, n.y = 2) +
-  layout(label = "Leaf Angle Distribution")
-
 # lai
 lai <-
   tm_shape(difference$lai) +
@@ -156,6 +145,17 @@ lai <-
   tm_graticules(n.x = 3, n.y = 2) +
   layout(label = "Leaf Area Index")
 
+# mad
+mad <-
+  tm_shape(difference$mad) +
+  tm_raster(
+    col.scale = tm_scale_intervals(n = 5, values = "brewer.rd_yl_gn"),
+    col.legend = legend
+  ) +
+  tm_basemap("CartoDB.PositronNoLabels") +
+  tm_graticules(n.x = 3, n.y = 2) +
+  layout(label = "Mean Absolute Difference")
+
 
 difference_map <- tmap_arrange(
                           N,
@@ -163,8 +163,8 @@ difference_map <- tmap_arrange(
                           cbrown,
                           caw,
                           cm,
-                          lidfa,
                           lai,
+                          mad,
                           ncol = 3,
                           nrow = 3
                   )

@@ -151,6 +151,8 @@ process generate_report {
 
     script:
     """
+    set -euo pipefail
+
     # Render a local copy so code executes in the NF work dir
     cp /report/diff/report.qmd ./report.qmd
 

@@ -232,7 +232,7 @@ if (type == "reflectance") {
 if (type == "simulation") {
   
   simulation <- rast(input_file)
-  names(simulation) <- c("N", "cab [ug/cm²]", "cbrown", "caw [cm]", "cm [g/cm²]", "lidfa", "lai")
+  names(simulation) <- c("N", "cab [ug/cm²]", "cbrown", "caw [cm]", "cm [g/cm²]", "lai", "mad")
   
   # N
   N <-
@@ -289,17 +289,6 @@ if (type == "simulation") {
     tm_graticules(n.x = 3, n.y = 2) +
     layout(label = "Dry Matter Content")
   
-  # lidfa
-  lidfa <-
-    tm_shape(simulation$lidfa) +
-    tm_raster(
-      col.scale = tm_scale_continuous(values = "viridis"),
-      col.legend = legend
-    ) +
-    tm_basemap("CartoDB.PositronNoLabels") +
-    tm_graticules(n.x = 3, n.y = 2) +
-    layout(label = "Leaf Angle Distribution")
-  
   # lai
   lai <-
     tm_shape(simulation$lai) +
@@ -311,6 +300,17 @@ if (type == "simulation") {
     tm_graticules(n.x = 3, n.y = 2) +
     layout(label = "Leaf Area Index")
   
+  # mad
+  mad <-
+    tm_shape(simulation$mad) +
+    tm_raster(
+      col.scale = tm_scale_continuous(values = "viridis"),
+      col.legend = legend
+    ) +
+    tm_basemap("CartoDB.PositronNoLabels") +
+    tm_graticules(n.x = 3, n.y = 2) +
+    layout(label = "Mean Absolute Difference")
+  
   
   simulation_map <- tmap_arrange(
     N,
@@ -318,8 +318,8 @@ if (type == "simulation") {
     cbrown,
     caw,
     cm,
-    lidfa,
     lai,
+    mad,
     ncol = 3,
     nrow = 3
   )

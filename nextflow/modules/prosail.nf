@@ -182,6 +182,12 @@ process invert_rtm {
 
     script:
     """
-    rtm-inversion -l ${parameters} -s ${simulation} -i ${composite} -o ${tile}-inversion.tif
+    rtm-inversion \
+        -l ${parameters} \
+        -s ${simulation} \
+        -i ${composite} \
+        -o ${tile}-inversion.tif \
+        -a 0.5 \
+        -n 5000
     """
 }
