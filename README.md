@@ -11,7 +11,7 @@ Authors: Alexander Klupsch (1159641), Fabian Schumacher (1774451)
 
 ---
 
-publishDir: `/data/eocps011/courses/rsa/rsa07/gentlegoat/output/belgium`
+publishDir: `/data/eocps011/courses/rsa/rsa07/output/belgium`
 
 ```
 📂 2018
