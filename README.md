@@ -14,52 +14,53 @@ Authors: Alexander Klupsch (1159641), Fabian Schumacher (1774451)
 publishDir: `/data/eocps011/courses/rsa/rsa07/output/belgium`
 
 ```
-📂 2018
-├── 📄 reflectance-map.pdf
-├── 🖼️ reflectance-mosaic.tif
-├── 📑 reflectance-stats.json
-├── 📑 reflectance-stats.txt
-├── 📂 reports
-│ ├── 📂 reflectance
-│ │ ├── 🌐 report.html
-│ │ └── 📂 report_files
-│ └── 📂 simulation
-│ ├── 🌐 report.html
-│ └── 📂 report_files
-├── 📄 simulation-map.pdf
-├── 🖼️ simulation-mosaic.tif
-├── 📑 simulation-stats.json
-└── 📑 simulation-stats.txt
-
-📂 2024
-├── 📄 reflectance-map.pdf
-├── 🖼️ reflectance-mosaic.tif
-├── 📑 reflectance-stats.json
-├── 📑 reflectance-stats.txt
-├── 📂 reports
-│ ├── 📂 reflectance
-│ │ ├── 🌐 report.html
-│ │ └── 📂 report_files
-│ └── 📂 simulation
-│ ├── 🌐 report.html
-│ └── 📂 report_files
-├── 📄 simulation-map.pdf
-├── 🖼️ simulation-mosaic.tif
-├── 📑 simulation-stats.json
-└── 📑 simulation-stats.txt
-
-📂 difference
-├── 📄 difference-map.pdf
-├── 📑 difference-stats.json
-├── 📑 difference-stats.txt
-├── 🖼️ difference_2018_2024.tif
-└── 📂 report
-│ ├── 🌐 report.html
-│ └── 📂 report_files
-
-📂 report_dag
-├── 🌐 dag.html
-└── 🌐 report.html
+📂 belgium
+├── 📂 2018
+│   ├── 📄 reflectance-map.pdf
+│   ├── 🖼️ reflectance-mosaic.tif
+│   ├── 📑 reflectance-stats.json
+│   ├── 📑 reflectance-stats.txt
+│   ├── 📄 simulation-map.pdf
+│   ├── 🖼️ simulation-mosaic.tif
+│   ├── 📑 simulation-stats.json
+│   ├── 📑 simulation-stats.txt
+│   └── 📂 reports
+│       ├── 📂 reflectance
+│       │   ├── 🌐 report.html
+│       │   └── 📂 report_files
+│       └── 📂 simulation
+│           ├── 🌐 report.html
+│           └── 📂 report_files
+│
+├── 📂 2024
+│   ├── 📄 reflectance-map.pdf
+│   ├── 🖼️ reflectance-mosaic.tif
+│   ├── 📑 reflectance-stats.json
+│   ├── 📑 reflectance-stats.txt
+│   ├── 📄 simulation-map.pdf
+│   ├── 🖼️ simulation-mosaic.tif
+│   ├── 📑 simulation-stats.json
+│   ├── 📑 simulation-stats.txt
+│   └── 📂 reports
+│       ├── 📂 reflectance
+│       │   ├── 🌐 report.html
+│       │   └── 📂 report_files
+│       └── 📂 simulation
+│           ├── 🌐 report.html
+│           └── 📂 report_files
+│
+├── 📂 difference
+│   ├── 📄 difference-map.pdf
+│   ├── 📑 difference-stats.json
+│   ├── 📑 difference-stats.txt
+│   ├── 🖼️ difference_2018_2024.tif
+│   └── 📂 report
+│       ├── 🌐 report.html
+│       └── 📂 report_files
+│
+└── 📂 report_dag
+    ├── 🌐 dag.html
+    └── 🌐 report.html
 ```
 
 
