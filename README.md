@@ -13,6 +13,7 @@ Authors: Alexander Klupsch (1159641), Fabian Schumacher (1774451)
 
 publishDir: `/data/eocps011/courses/rsa/rsa07/gentlegoat/output/belgium`
 
+```
 📂 2018
 ├── 📄 reflectance-map.pdf
 ├── 🖼️ reflectance-mosaic.tif
@@ -59,6 +60,8 @@ publishDir: `/data/eocps011/courses/rsa/rsa07/gentlegoat/output/belgium`
 📂 report_dag
 ├── 🌐 dag.html
 └── 🌐 report.html
+```
+
 
 The `*-stats.json` and `*-stats.txt` files hold the statistical output for the respective `*-mosaic.tif` from `gdalinfo` command. The information is the same in both files just in a different format. The text file is slghtly more human readable while the json file can more easily be parsed for further analysis.
 
